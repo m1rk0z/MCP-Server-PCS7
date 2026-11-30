@@ -216,11 +216,42 @@ public static class Installer
     {
         var me = Process.GetCurrentProcess().Id;
         // Pcs7CfcReader may still be running for a request: it locks files under the install folder too.
-        foreach (var p in Process.GetProcessesByName("Pcs7Agent").Concat(Process.GetProcessesByName("Pcs7CfcReader")).Where(p => p.Id != me && p.Id != parentPid))
+        foreach (var p in Process.GetProcesses().Where(p => p.Id != me && p.Id != parentPid && IsAgentProcess(p)))
         {
             try { p.Kill(); p.WaitForExit(5000); } catch { }
         }
     }
+
+    /// <summary>
+    /// Agent or CFC reader: by name, or by an executable inside the install folder. A process started through the
+    /// 8.3 short path (C:\PROGRA~2\PCS7AG~1\PCS7AG~1.EXE, used by scheduled tasks) is named "PCS7AG~1", not "Pcs7Agent".
+    /// </summary>
+    private static bool IsAgentProcess(Process p)
+    {
+        string name;
+        try { name = p.ProcessName; } catch { return false; }
+        if (name.Equals("Pcs7Agent", StringComparison.OrdinalIgnoreCase) || name.Equals("Pcs7CfcReader", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (!name.StartsWith("PCS7", StringComparison.OrdinalIgnoreCase))
+            return false;
+        try
+        {
+            var exe = LongPath(p.MainModule!.FileName);
+            var dir = LongPath(InstallDir).TrimEnd('\\') + "\\";
+            return exe.StartsWith(dir, StringComparison.OrdinalIgnoreCase);
+        }
+        catch { return false; }   // no access to the process: not ours to stop
+    }
+
+    private static string LongPath(string path)
+    {
+        var sb = new StringBuilder(1024);
+        var n = GetLongPathName(path, sb, sb.Capacity);
+        return n > 0 && n < sb.Capacity ? sb.ToString() : Path.GetFullPath(path);
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+    private static extern uint GetLongPathName(string shortPath, StringBuilder longPath, int bufferLength);
 
     /// <summary>Starts the installed agent non-elevated in the desktop session (explorer.exe launches with the user's normal token).</summary>
     private static void StartAgentAsDesktopUser()
