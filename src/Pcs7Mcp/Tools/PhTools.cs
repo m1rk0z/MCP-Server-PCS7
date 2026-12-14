@@ -64,7 +64,8 @@ public sealed class PhWriteTools(IPcs7Backend pcs7)
     [McpServerTool(Name = "ph_update_block_icons", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false),
      Description("Runs Plant Hierarchy > Create/Update Block Icons on a hierarchy folder: places or updates the PCS 7 block icons in the pictures of that folder (and of the lower levels set in the dialog). " +
                  "confirm=false opens the dialog, returns the list of pictures it would process and cancels. confirm=true presses OK, waits for the end and returns the messages and the block icons log. " +
-                 "It overwrites block icons generated earlier. The OS project must be open in WinCC Explorer. " + PhTools.Preconditions)]
+                 "It overwrites block icons generated earlier and REMOVES the block icons of a picture when the charts of its folder have no operable blocks. " +
+                 "The OS project must be open in WinCC Explorer. " + PhTools.Preconditions)]
     public Task<string> UpdateBlockIcons(
         [Description("Project name as shown in SIMATIC Manager")] string project,
         [Description("Hierarchy folder, e.g. \"Area1\\\\Unit1\"")] string path,
@@ -82,9 +83,11 @@ public sealed class PhWriteTools(IPcs7Backend pcs7)
         => RunAsync(() => pcs7.InvokeAsync("ph_check_consistency", Args(new { project, path, confirm })));
 
     [McpServerTool(Name = "os_compile", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false),
-     Description("Compiles an OS of the project (component view, OS object, Edit > Compile): transfers tags, messages and the picture hierarchy from the AS/PH to the WinCC project. " +
-                 "Uses the compile settings as they are and never downloads to the OS. confirm=false only finds the OS object. " +
-                 "Refused by SIMATIC Manager when the OS project is registered as open on another computer. " + PhTools.Preconditions)]
+     Description("Compiles an OS of the project (component view, OS object, Edit > Compile, 'Wizard: Compile OS'): transfers tags, messages and the picture hierarchy from the AS/PH to the WinCC project. " +
+                 "Goes through the wizard with the settings it shows (PCS 7 default: entire OS with memory reset, tags and messages, SFC visualization, picture tree, block icons, server data; the pages are returned) and never downloads to the OS. " +
+                 "Returns the final message and the compile log (TRANSFER.LOG: options, lines with errors/warnings, summary). confirm=false only finds the OS object. " +
+                 "The wizard needs real mouse clicks: the console session of the PCS 7 machine must be connected and unlocked, and the mouse pointer moves. " +
+                 "Refused by SIMATIC Manager when the WinCC project is registered as open on another computer (a copied project: open it once in WinCC Explorer with 'Start server locally'). " + PhTools.Preconditions)]
     public Task<string> CompileOs(
         [Description("Project name as shown in SIMATIC Manager")] string project,
         [Description("OS object name, e.g. \"OS(1)\", or its component view path")] string os,
