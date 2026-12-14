@@ -36,9 +36,15 @@ Percorsi dei pin nella forma `chart\blocco.pin`; i membri di struttura con il pu
 | `connect` | `from` (uscita), `to` (ingresso) | anche tra chart diversi |
 | `disconnect` | `to` (ingresso), `from` facoltativo | senza `from` usa la sorgente attuale |
 | `setComment` | `path` (pin) oppure `chart`+`block` oppure solo `chart`, `comment` | commento max 80 caratteri |
-| `createBlock` | `chart`, `name` (max 16), `type`, `x`, `y`, `comment`, `visible` | il tipo deve essere già nella cartella chart; il blocco va in coda alla sequenza del chart (es. OB35) |
+| `createBlock` | `chart`, `name` (max 16), `type`, `x`+`y` oppure `near`(+`dx`,`dy`) oppure niente, `comment`, `visible`, `avoidOverlap` | il tipo deve essere già nella cartella chart; il blocco va in coda alla sequenza del chart (es. OB35); senza x/y trova da solo un posto libero |
+| `deleteBlock` | `chart`, `block` | cancella il blocco e i suoi collegamenti |
 | `setVisible` | `chart`, `block`, `pins` (`'all'`, `'connected'` o elenco), `visible` | |
-| `setPosition` | `chart`, `block`, `x`, `y`, `sheet` | |
+| `setPosition` | `chart`, `block`, `x`+`y` oppure `near` oppure niente (posto libero) | x/y espliciti restano dove sono e danno un avviso se in conflitto |
+| `getPositions` | `chart` | sola lettura |
+| `checkLayout` | `chart`, `fix` (default false) | blocchi che l'editor disegna senza pin; `fix:true` li sposta nel posto libero più vicino |
+| `setBlockAttributes` | `chart`, `block`, `operatorControl`, `createBlockIcon`, `blockIcon` (es. `"1"`), `readBack` | servizio e supervisione (`S7_m_c`) = variabili WinCC e icona; ignorato se il tipo non lo prevede (avviso) |
+| `setPinAttributes` | `chart`, `block`, `pin`, `archive` none/shortterm/longterm | archiviazione del pin (solo pin con `S7_m_c` nel tipo) |
+| `getAttributes` | `chart`, `block`, `all` | attributi OS del blocco e dei pin |
 | `addInterfacePin` | `chart`, `name`, `dir` IN/OUT/IN_OUT, `type` BOOL/INT/REAL/..., `value` | |
 | `createChart` | `name` (max 22), `parent` (chart esistente), `comment`, `sfc` | solo chart **annidati**: i chart di primo livello si creano in SIMATIC Manager |
 | `sfcInsertStep` | `chart`, `after` (passo), `name`, `comment`, `transitionName` | inserisce transizione + passo |
@@ -50,6 +56,29 @@ Percorsi dei pin nella forma `chart\blocco.pin`; i membri di struttura con il pu
 
 `createBlock` con `visible` assente copia la visibilità dei pin da un'altra istanza dello stesso tipo
 nel progetto (se non c'è, li mostra tutti); `visible: 'none'` o un elenco di nomi per sceglierli.
+
+## Posizione dei blocchi (conflitti)
+
+L'editor CFC disegna **senza pin** (riquadro chiaro vuoto) un blocco che tocca il bordo di un foglio o è troppo vicino a
+un altro blocco ("conflitto di posizione"): il blocco esiste e compila, ma non si vede né si collega. Regole tarate su
+CFC V8.0 (unità di griglia, y verso l'alto, x/y = angolo in alto a sinistra):
+
+- 6 fogli per chart, 2 righe x 3 colonne; righe y 120..179 e 60..119; x del blocco 36..122 (+166 per colonna);
+- altezza = 3 + max(ingressi visibili, uscite visibili); passo orizzontale >= 24; distanza verticale >= 2.
+
+`createBlock` e `setPosition` senza x/y (o con `near`) scelgono da soli un posto libero; con x/y espliciti segnalano il
+conflitto. Dopo modifiche di visibilità o su chart esistenti: `checkLayout` e, se serve, `fix:true`.
+
+## Attributi OS (WinCC)
+
+- Le variabili WinCC di un blocco nascono alla **compilazione OS** se il blocco ha servizio e supervisione
+  (`operatorControl`, attributo `S7_m_c`) ed è in una cartella della gerarchia tecnologica assegnata a una OS.
+- L'icona di blocco si crea con `createBlockIcon: true` (+ `blockIcon` per la variante) e la compilazione OS con
+  "Crea/aggiorna icone di blocco", oppure con `ph_update_block_icons`.
+- L'archiviazione si imposta sul pin (`archive`); le variabili d'archivio si creano alla compilazione OS con l'opzione
+  "Variabili d'archivio".
+- Sequenza: `cfc_apply_changes` (commit) → `s7_compile_charts` → `os_compile` → controllo del log (TRANSFER.LOG nel
+  risultato).
 
 ## Condizioni SFC
 
@@ -76,6 +105,6 @@ Esempio `((A AND B>=2) OR C) AND (D<5)`:
 ## Limiti noti (PCS 7 V8.0)
 
 - Chart di primo livello: non creabili via API (vanno fatti in SIMATIC Manager).
-- Posizione dei blocchi: le unità di x/y non sono ancora tarate; controllare nell'editor e sistemare a mano.
-- Blocchi FB creati con `createBlock`: nell'editor possono comparire senza pin anche se i pin sono visibili nel database (gli FC sono a posto): controllare a vista.
+- Unità, sigla e testi 0/1 dei pin (`S7_unit`, `S7_shortcut`, `S7_string_0/1`): non ancora verificati, il tool li rifiuta.
+- Larghezza dei blocchi tarata sull'impostazione standard dell'editor (blocchi normali, non larghi).
 - Tipi di blocco nuovi nella cartella chart: si importano una volta dall'editor CFC.
