@@ -63,8 +63,12 @@ L'editor CFC disegna **senza pin** (riquadro chiaro vuoto) un blocco che tocca i
 un altro blocco ("conflitto di posizione"): il blocco esiste e compila, ma non si vede né si collega. Regole tarate su
 CFC V8.0 (unità di griglia, y verso l'alto, x/y = angolo in alto a sinistra):
 
-- 6 fogli per chart, 2 righe x 3 colonne; righe y 120..179 e 60..119; x del blocco 36..122 (+166 per colonna);
-- altezza = 3 + max(ingressi visibili, uscite visibili); passo orizzontale >= 24; distanza verticale >= 2.
+- 6 fogli per chart, 3 righe x 2 colonne; righe y 120..179, 60..119, 0..59; x del blocco 34..122 e 199..288;
+- altezza = 3 + max(ingressi visibili, uscite visibili); passo orizzontale >= 24 (i blocchi logici piccoli stanno
+  anche a 20-22); distanza verticale >= 2.
+
+`checkLayout` distingue conflitti **certi** (bordo del foglio, corpi sovrapposti) e **possibili** (più vicini di 24:
+dipende dalla larghezza del tipo); `fix:true` sposta solo i certi. Su un progetto vero usarlo prima senza `fix`.
 
 `createBlock` e `setPosition` senza x/y (o con `near`) scelgono da soli un posto libero; con x/y espliciti segnalano il
 conflitto. Dopo modifiche di visibilità o su chart esistenti: `checkLayout` e, se serve, `fix:true`.
@@ -75,8 +79,12 @@ conflitto. Dopo modifiche di visibilità o su chart esistenti: `checkLayout` e, 
   (`operatorControl`, attributo `S7_m_c`) ed è in una cartella della gerarchia tecnologica assegnata a una OS.
 - L'icona di blocco si crea con `createBlockIcon: true` (+ `blockIcon` per la variante) e la compilazione OS con
   "Crea/aggiorna icone di blocco", oppure con `ph_update_block_icons`.
-- L'archiviazione si imposta sul pin (`archive`); le variabili d'archivio si creano alla compilazione OS con l'opzione
-  "Variabili d'archivio".
+- L'archiviazione si imposta sul pin (`archive`): per i pin strutturati APL il tool la mette sul membro `.Value`
+  (variabile d'archivio `blocco.pin#Value`), l'unico che la compilazione OS considera. Le variabili d'archivio si creano
+  alla compilazione OS con l'opzione "Variabili d'archivio".
+- Un blocco creato con `createBlock` **non** eredita l'archiviazione di default del tipo: impostarla esplicitamente.
+- `os_compile` usa le impostazioni del wizard: sulla sandbox era "OS intera con cancellazione totale". Sul progetto
+  d'impianto chiedere prima all'utente l'ambito (solo modifiche).
 - Sequenza: `cfc_apply_changes` (commit) → `s7_compile_charts` → `os_compile` → controllo del log (TRANSFER.LOG nel
   risultato).
 
