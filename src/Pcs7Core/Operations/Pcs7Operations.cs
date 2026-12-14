@@ -31,6 +31,7 @@ public sealed class Pcs7Operations : IDisposable
         "s7_import_symbols", "s7_import_station", "s7_set_object_properties", "s7_save", "opc_write",
         "cfc_apply_changes",
         "wincc_apply_changes",
+        "ph_apply_changes", "ph_update_block_icons", "ph_check_consistency", "os_compile",
     };
 
     /// <summary>Suffix of an argument carrying the base64 content of the file named by the argument itself (remote upload).</summary>
@@ -87,6 +88,7 @@ public sealed class Pcs7Operations : IDisposable
         "cfc_list_charts", "cfc_read_charts", "cfc_export_charts",
         "opc_status", "opc_browse", "opc_read",
         "wincc_status", "wincc_list_pictures", "wincc_read_picture",
+        "ph_read",
     };
 
     public async Task<JToken> InvokeAsync(string op, JObject? args)
@@ -146,6 +148,7 @@ public sealed class Pcs7Operations : IDisposable
         "s7_save" => await S7(() => _s7.Save()),
         "cfc_apply_changes" => throw new NotSupportedException("cfc_apply_changes is implemented by the PCS 7 V8 agent (Pcs7AgentXp) only so far: the CFC write API has not been verified on this CFC version."),
         "wincc_status" or "wincc_list_pictures" or "wincc_read_picture" or "wincc_apply_changes" => throw new NotSupportedException("WinCC picture tools are implemented by the PCS 7 V8 agent (Pcs7AgentXp) only so far."),
+        "ph_read" or "ph_apply_changes" or "ph_update_block_icons" or "ph_check_consistency" or "os_compile" => throw new NotSupportedException("Plant hierarchy and OS compile tools are implemented by the PCS 7 V8 agent (Pcs7AgentXp) only so far: they drive SIMATIC Manager in the interactive session."),
         "opc_write" => await _opc.WriteAsync(a.OptStr("endpoint"), a.Str("nodeId"), a.Str("value")),
 
         _ => throw new ArgumentException($"Unknown operation '{op}'"),

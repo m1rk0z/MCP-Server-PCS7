@@ -40,12 +40,14 @@ var mcp = builder.Services
     .WithTools<S7ReadTools>()
     .WithTools<CfcTools>()
     .WithTools<WinccTools>()
+    .WithTools<PhTools>()
     .WithTools<OpcUaReadTools>();
 
 if (options.AccessMode == AccessMode.ReadWrite)
 {
     mcp.WithTools<S7WriteTools>()
        .WithTools<CfcWriteTools>()
+       .WithTools<PhWriteTools>()
        .WithTools<OpcUaWriteTools>();
 }
 
