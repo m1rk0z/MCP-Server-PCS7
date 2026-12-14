@@ -1,0 +1,46 @@
+using System.ComponentModel;
+using System.Text.Json;
+using ModelContextProtocol.Server;
+using Newtonsoft.Json.Linq;
+using Pcs7Mcp.Backend;
+using static Pcs7Mcp.Tools.ToolRunner;
+
+namespace Pcs7Mcp.Tools;
+
+/// <summary>
+/// Changes to CFC/SFC charts through the CFC database API (Pcs7CfcReader.exe "apply" on the PCS 7 machine).
+/// Registered only in read-write mode. confirm=false runs every change inside a transaction that is rolled back
+/// (a real preview with old and new values); confirm=true commits, all or nothing.
+/// </summary>
+[McpServerToolType]
+public sealed class CfcWriteTools(IPcs7Backend pcs7)
+{
+    private const string ChangesHelp =
+        "Array of changes, applied in order in ONE transaction (all or nothing). Pins are 'chart\\block.pin' " +
+        "(structure members with dots, e.g. 'TIC101\\PID.SP_Ext.Value'). Operations: " +
+        "{op:'setValue', path, value} sets an input/parameter value; " +
+        "{op:'connect', from:'chart\\block.out', to:'chart\\block.in'} interconnects two pins (also across charts); " +
+        "{op:'disconnect', to:'chart\\block.in'} removes the interconnection on an input; " +
+        "{op:'createBlock', chart, name, type, x?, y?, sheet?, comment?} inserts a block instance of a block type already in the program; " +
+        "{op:'createChart', name, comment?} creates an empty CFC chart in the chart folder; " +
+        "{op:'addInterfacePin', chart, name, dir:'IN'|'OUT'|'IN_OUT', type, value?, comment?} adds a chart I/O; " +
+        "{op:'setComment', path|chart+block, comment} sets a pin, block or chart comment; " +
+        "SFC operations start with 'sfc', plant hierarchy operations with 'hier' (see the tool result 'supported').";
+
+    [McpServerTool(Name = "cfc_apply_changes", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false),
+     Description("Modifies CFC/SFC charts of a PCS 7 project directly in the CFC database: pin values, interconnections, new blocks, new charts, chart I/Os, comments, SFC, plant hierarchy. " +
+                 "confirm=false (default) executes the changes in a transaction and rolls it back: the result shows, per change, what was resolved, the old and new value, or the error. " +
+                 "confirm=true commits only if every change succeeds. Close the CFC/SFC editor of the project first. After a commit, compile the charts (s7_compile_charts) and check them in the editor. Never downloads to the PLC.")]
+    public Task<string> ApplyChanges(
+        [Description("Project name or path (as returned by s7_list_projects)")] string project,
+        [Description(ChangesHelp)] JsonElement changes,
+        [Description("false (default) = preview (rolled back); true = commit (only after explicit user approval)")] bool confirm = false,
+        [Description("CFC database (ES_LOC\\<n>) when the project has several chart folders, e.g. \"1\"; default: the one containing the first chart named in the changes")] string? database = null)
+    {
+        var list = JToken.Parse(changes.ValueKind == JsonValueKind.String ? changes.GetString()! : changes.GetRawText());
+        if (list is not JArray) throw new ArgumentException("changes must be a JSON array");
+        var args = Args(new { project, confirm, database });
+        args["changes"] = list;
+        return RunAsync(() => pcs7.InvokeAsync("cfc_apply_changes", args));
+    }
+}
