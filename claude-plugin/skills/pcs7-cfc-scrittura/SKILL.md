@@ -1,0 +1,67 @@
+---
+name: pcs7-cfc-scrittura
+description: Modifica di chart CFC e SFC di un progetto PCS 7 tramite il server MCP pcs7 (cfc_apply_changes) - valori dei parametri, collegamenti tra pin, nuovi blocchi, pin visibili, pin dell'interfaccia del chart, commenti, chart annidati, passi/transizioni/azioni/condizioni SFC. Usala quando l'utente chiede di impostare un valore, collegare o scollegare un pin, aggiungere un blocco o un passo SFC, o preparare in blocco le modifiche di una commessa.
+---
+
+# Scrittura di chart CFC e SFC
+
+`cfc_apply_changes` scrive direttamente nel database CFC del progetto, con la stessa API usata
+dall'editor. Tutte le modifiche di una chiamata vanno in **una sola transazione**: o passano tutte o
+nessuna. Oggi l'operazione è disponibile sull'agente per PCS 7 V8 (Pcs7AgentXp).
+
+## Regole
+
+- **Prima l'anteprima.** `confirm=false` (default) esegue tutto e poi annulla: la risposta mostra per
+  ogni modifica cosa è stato risolto, il valore vecchio e quello nuovo, oppure l'errore.
+  `confirm=true` solo dopo l'ok esplicito dell'utente in chat, sullo stesso elenco di modifiche.
+- **Editor CFC/SFC chiuso** sul progetto. Niente compilazioni in corso.
+- **Versione:** il CFC installato deve essere uguale a quello del progetto (un progetto V8.0 SP1 non si
+  modifica con CFC V8.0: lo dice anche CFC aprendolo).
+- **Tracciabilità:** le scritture non passano dal registro modifiche dell'ES (Version Trail / SIMATIC
+  Logon). Su impianti validati: salvare la risposta dell'anteprima e quella del commit (file
+  `changesFile`/`resultFile`) e fare un `cfc_export_charts` prima e dopo.
+- **Dopo il commit:** `s7_compile_charts`, controllo a vista nell'editor, poi il caricamento lo decide
+  e lo fa l'utente. Lo strumento non carica mai nel PLC.
+- **Mai** usare nomi presi a caso: leggere prima con `cfc_read_charts` i nomi esatti di chart, blocchi
+  e pin.
+
+## Operazioni
+
+Percorsi dei pin nella forma `chart\blocco.pin`; i membri di struttura con il punto
+(`TIC101\PID.SP_Ext.Value`).
+
+| op | campi | note |
+|---|---|---|
+| `setValue` | `path`, `value` (o `reset:true`) | rifiutato se il pin è collegato o è un'uscita |
+| `connect` | `from` (uscita), `to` (ingresso) | anche tra chart diversi |
+| `disconnect` | `to` (ingresso), `from` facoltativo | senza `from` usa la sorgente attuale |
+| `setComment` | `path` (pin) oppure `chart`+`block` oppure solo `chart`, `comment` | commento max 80 caratteri |
+| `createBlock` | `chart`, `name` (max 16), `type`, `x`, `y`, `comment`, `visible` | il tipo deve essere già nella cartella chart; il blocco va in coda alla sequenza del chart (es. OB35) |
+| `setVisible` | `chart`, `block`, `pins` (`'all'`, `'connected'` o elenco), `visible` | |
+| `setPosition` | `chart`, `block`, `x`, `y`, `sheet` | |
+| `addInterfacePin` | `chart`, `name`, `dir` IN/OUT/IN_OUT, `type` BOOL/INT/REAL/..., `value` | |
+| `createChart` | `name` (max 22), `parent` (chart esistente), `comment`, `sfc` | solo chart **annidati**: i chart di primo livello si creano in SIMATIC Manager |
+| `sfcInsertStep` | `chart`, `after` (passo), `name`, `comment`, `transitionName` | inserisce transizione + passo |
+| `sfcSetStep` | `chart`, `step`, `name`, `comment`, `supervisionMs`, `minRunMs`, `operatorConfirmation` | |
+| `sfcSetTransition` | `chart`, `transition`, `name`, `comment` | |
+| `sfcAddAssignment` | `chart`, `step`, `action` init/process/term, `left`, `right` | `left`/`right` = `chart\blocco.pin` o costante |
+| `sfcSetCondition` | `chart`, `transition`, `operator` AND, `terms:[{left, cmp, right}]` | solo su transizione senza condizione |
+| `sfcClearCondition` | `chart`, `transition` | |
+
+`createBlock` con `visible` assente copia la visibilità dei pin da un'altra istanza dello stesso tipo
+nel progetto (se non c'è, li mostra tutti); `visible: 'none'` o un elenco di nomi per sceglierli.
+
+## Procedura consigliata
+
+1. `cfc_read_charts` sui chart interessati (e il comando `sfc` dell'agente per gli SFC).
+2. Preparare l'elenco delle modifiche e mostrarlo all'utente in forma leggibile.
+3. `cfc_apply_changes` con `confirm=false`; riportare all'utente gli esiti e i valori vecchi/nuovi.
+4. Ok dell'utente → stessa chiamata con `confirm=true`.
+5. `cfc_read_charts` di verifica, `s7_compile_charts`, controllo nell'editor.
+
+## Limiti noti (PCS 7 V8.0)
+
+- Chart di primo livello: non creabili via API (vanno fatti in SIMATIC Manager).
+- Posizione dei blocchi: le unità di x/y non sono ancora tarate; controllare nell'editor e sistemare a mano.
+- SFC: confermata dalla compilazione solo la condizione a un termine con confronto; OR non supportato.
+- Tipi di blocco nuovi nella cartella chart: si importano una volta dall'editor CFC.
