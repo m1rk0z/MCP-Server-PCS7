@@ -45,11 +45,25 @@ Percorsi dei pin nella forma `chart\blocco.pin`; i membri di struttura con il pu
 | `sfcSetStep` | `chart`, `step`, `name`, `comment`, `supervisionMs`, `minRunMs`, `operatorConfirmation` | |
 | `sfcSetTransition` | `chart`, `transition`, `name`, `comment` | |
 | `sfcAddAssignment` | `chart`, `step`, `action` init/process/term, `left`, `right` | `left`/`right` = `chart\blocco.pin` o costante |
-| `sfcSetCondition` | `chart`, `transition`, `operator` AND, `terms:[{left, cmp, right}]` | solo su transizione senza condizione |
+| `sfcSetCondition` | `chart`, `transition`, `operator` AND/OR, `terms` (max 4) oppure `groups` (2 gruppi da max 2 riquadri) | solo su transizione senza condizione; vedi sotto |
 | `sfcClearCondition` | `chart`, `transition` | |
 
 `createBlock` con `visible` assente copia la visibilità dei pin da un'altra istanza dello stesso tipo
 nel progetto (se non c'è, li mostra tutti); `visible: 'none'` o un elenco di nomi per sceglierli.
+
+## Condizioni SFC
+
+L'editor organizza la condizione in 4 riquadri da 5 righe (righe 1-5, 6-10, 11-15, 16-20): ogni riquadro combina le
+sue righe con AND o OR, i riquadri si combinano a coppie e poi alla radice. `sfcSetCondition` segue la stessa forma:
+
+- `terms` (max 4, uno per riquadro) con `operator` AND oppure OR;
+- `groups: [{operator, terms}, {operator, terms}]` con `operator` alla radice; ogni termine di un gruppo può essere un
+  riquadro `{operator, terms: [max 5 righe]}`;
+- riga: `{left, cmp, right}` con `cmp` = `=`, `<>`, `>`, `>=`, `<`, `<=`; `{left}` per un BOOL (= TRUE);
+  `{left, not: true}` per BOOL negato (= FALSE).
+
+Esempio `((A AND B>=2) OR C) AND (D<5)`:
+`{"operator":"AND","groups":[{"operator":"OR","terms":[{"operator":"AND","terms":[{"left":"X\\A.Q"},{"left":"X\\B.V","cmp":">=","right":"2"}]},{"left":"X\\C.Q"}]},{"terms":[{"left":"X\\D.V","cmp":"<","right":"5"}]}]}`
 
 ## Procedura consigliata
 
@@ -63,5 +77,5 @@ nel progetto (se non c'è, li mostra tutti); `visible: 'none'` o un elenco di no
 
 - Chart di primo livello: non creabili via API (vanno fatti in SIMATIC Manager).
 - Posizione dei blocchi: le unità di x/y non sono ancora tarate; controllare nell'editor e sistemare a mano.
-- SFC: confermata dalla compilazione solo la condizione a un termine con confronto; OR non supportato.
+- Blocchi FB creati con `createBlock`: nell'editor possono comparire senza pin anche se i pin sono visibili nel database (gli FC sono a posto): controllare a vista.
 - Tipi di blocco nuovi nella cartella chart: si importano una volta dall'editor CFC.
