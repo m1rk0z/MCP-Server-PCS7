@@ -90,6 +90,19 @@ Il token e la configurazione si rivedono dal menu dell'icona (**Configurazione c
   (vedi [agent-xp/docs/re/cfc_write_api_v80.md](../agent-xp/docs/re/cfc_write_api_v80.md), §14).
 - Le firme dell'API CFC sono state ricavate su CFC V8.0: su altre versioni verificarle con un'anteprima.
 
+## Progetto di prova
+
+Per provare le scritture conviene una copia del progetto (o un progetto d'esempio, per esempio l'APL Example)
+con un punto di ripristino. `agent-xp/tools/sandbox-reset.ps1` (PowerShell 2.0, sulla macchina PCS 7) salva e
+ripristina la cartella del progetto con `robocopy /MIR`:
+
+```
+powershell -File sandbox-reset.ps1 -Project D:\Progetti\PROVA -Baseline D:\Backup\PROVA_baseline -Save
+powershell -File sandbox-reset.ps1 -Project D:\Progetti\PROVA -Baseline D:\Backup\PROVA_baseline
+```
+
+Si ferma se SIMATIC Manager, gli editor CFC/SFC o WinCC Explorer sono aperti. Solo per copie di prova.
+
 ## Compilare l'agente
 
 Sorgenti in [`agent-xp/`](../agent-xp). Serve il .NET SDK (8 o successivo, che compila anche per .NET 2.0):
