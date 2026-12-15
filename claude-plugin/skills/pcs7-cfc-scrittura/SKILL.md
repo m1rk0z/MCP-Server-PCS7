@@ -122,6 +122,9 @@ Esempio `((A AND B>=2) OR C) AND (D<5)`:
   1001 = °C), da cambiare con `setValue`. Il tool li rifiuta; sui tipi non APL non sono ancora verificati.
 - Testi dei messaggi per istanza (Event, Origin, Info text...): non sono nel database CFC ma nel server dei messaggi;
   il tool non li scrive. Si cambiano nella scheda Messaggi della Vista oggetti di processo o con
-  "Strumenti > Gestisci testi multilingue" (esporta/importa).
+  "Strumenti > Gestisci testi multilingue" (esporta/importa). L'export (CSV `S7UserTexts.csv`, con l'opzione dei
+  punti d'uso) elenca tutti i testi dei messaggi con le istanze che li usano: va bene per leggerli. L'import invece
+  sostituisce il testo in tutto il progetto, ignorando i punti d'uso: un testo condiviso cambia su tutte le istanze e
+  anche nei tipi FB. Per una sola istanza usare la POV.
 - Larghezza dei blocchi tarata sull'impostazione standard dell'editor (blocchi normali, non larghi).
 - Tipi di blocco nuovi nella cartella chart: si importano una volta dall'editor CFC.
