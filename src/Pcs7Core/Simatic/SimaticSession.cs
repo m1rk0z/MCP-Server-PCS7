@@ -582,7 +582,24 @@ public sealed class SimaticSession
         var src = FindItem(RequireContainer(pr, "sources"), source);
         var plan = CompileSourcePlan(p, pr, src, overwrite, keepSafe);
         if (plan["refusal"] is string refusal) throw new InvalidOperationException(refusal);
-        var result = WithVerbLog(() => Call(src, "Compile"));
+        // The language editor asks before overwriting an existing block, even in unattended mode: answer Yes only for
+        // the blocks of the plan (overwrite=true), Cancel for any other, then close the editor the compile opened.
+        var allowed = new List<string?>();
+        foreach (Dictionary<string, object?> d in (List<Dictionary<string, object?>>)plan["declares"]!)
+            if ((bool)d["exists"]!) { allowed.Add(d["block"] as string); allowed.Add(d["symbol"] as string); }
+        Dictionary<string, object?> result;
+        using (var watcher = new CompileDialogWatcher(allowed))
+        {
+            result = WithVerbLog(() => Call(src, "Compile"));
+            watcher.Dispose();
+            result["dialogs"] = watcher.Answers;
+            result["editorsClosed"] = watcher.CloseEditorsStartedSince();
+            if (watcher.AnyCancelled)
+            {
+                result["success"] = false;
+                result["error"] = "The editor asked to overwrite a block that is not in the compile plan: answered Cancel, see 'dialogs'.";
+            }
+        }
         result["declares"] = plan["declares"];
         result["replaced"] = plan["replaces"];
         result["created"] = plan["creates"];
