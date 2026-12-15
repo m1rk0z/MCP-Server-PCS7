@@ -15,6 +15,8 @@ Funziona in due modi:
 - **remoto**: PCS 7 è su un'altra macchina, tipicamente una VM. Lì si installa **Pcs7Agent**
   (da Windows 7 SP1 a Windows 11 / Server 2022), e il server MCP sul PC gli inoltra le operazioni
   via HTTP con un token. Guida completa: [docs/agente-remoto.md](docs/agente-remoto.md).
+  Per PCS 7 V7/V8 su Windows XP o Server 2008 R2 c'è **Pcs7AgentXp** (.NET 2.0), con in più la scrittura
+  dei chart CFC/SFC, le pagine WinCC e la gerarchia tecnologica: [docs/agente-v8.md](docs/agente-v8.md).
 
 ## Cosa sa fare
 
@@ -139,10 +141,12 @@ src/Pcs7Core/         logica PCS 7 condivisa (net48 + net8, x86)
 src/Pcs7Mcp/          server MCP (.NET 8, x86), modalità locale o remota
 src/Pcs7Agent/        agente per la VM PCS 7 (.NET Framework 4.8, x86) + setup.cmd
 src/Pcs7CfcReader/    lettore del database CFC (.NET Framework 4.8, x86)
+agent-xp/             agente per PCS 7 V7/V8 su Windows XP / Server 2008 R2 (.NET 2.0), con scrittura CFC, WinCC e gerarchia
 tests/Pcs7Tests/      test automatici (xUnit, senza PCS 7)
 build.ps1             compila tutto in release/
-release/              binari già pubblicati (release/agent/ = zip per la VM)
+release/              binari già pubblicati (release/agent/ = zip per la VM, release/agent-xp/ = setup per PCS 7 V7/V8)
 docs/agente-remoto.md installazione e funzionamento con PCS 7 su VM
+docs/agente-v8.md     agente per PCS 7 V7/V8 (Windows XP / Server 2008 R2): installazione, strumenti in più, limiti
 docs/pcs7-mcp.md      architettura, elenco strumenti, note operative e test eseguiti
 docs/cfc-db-api.md    firme dell'API interna del database CFC
 claude-plugin/        plugin di Claude Code con le skill (marketplace in .claude-plugin/)

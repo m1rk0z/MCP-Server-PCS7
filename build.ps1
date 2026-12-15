@@ -1,6 +1,7 @@
 # Builds everything:
 #   release\                  Pcs7McpServer.exe for the Claude Code PC (self-contained .NET 8 x86) + cfcreader\ for local mode
 #   release\agent\Pcs7Agent-<version>.zip   package to copy to the PCS 7 machine / VM (.NET Framework 4.8 x86)
+#   release\agent-xp\Pcs7AgentXp-<version>.zip   setup for PCS 7 V7/V8 machines with .NET 2.0 (agent-xp\build.ps1)
 #
 # Usage:  .\build.ps1 [-Release <output folder>]   (needs the .NET 8 SDK: winget install Microsoft.DotNet.SDK.8)
 param([string]$Release = (Join-Path $PSScriptRoot 'release'))
@@ -29,7 +30,7 @@ Write-Host '== Tests'
 if ($LASTEXITCODE -ne 0) { throw 'tests failed: nothing was published' }
 
 Write-Host '== MCP server (PC)'
-Get-ChildItem $release -Exclude 'agent' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
+Get-ChildItem $release -Exclude 'agent', 'agent-xp' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
 Publish 'Pcs7Mcp' $release
 Publish 'Pcs7CfcReader' (Join-Path $release 'cfcreader')
 
@@ -49,6 +50,15 @@ Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
 Remove-Item $stage -Recurse -Force
 Get-ChildItem $release -Filter *.pdb -Recurse | Remove-Item -Force
 
+Write-Host '== Agent for PCS 7 V7/V8 (Windows XP / Server 2008 R2, .NET 2.0)'
+& (Join-Path $PSScriptRoot 'agent-xp\build.ps1')
+$xpDir = Join-Path $release 'agent-xp'
+New-Item -ItemType Directory -Force $xpDir | Out-Null
+Get-ChildItem $xpDir -Filter 'Pcs7AgentXp-*.zip' | Remove-Item -Force
+$xpZip = Join-Path $xpDir "Pcs7AgentXp-$version.zip"
+Compress-Archive -Path (Join-Path $PSScriptRoot 'agent-xp\dist\*') -DestinationPath $xpZip
+
 Write-Host ''
 Write-Host "PC server : $release\Pcs7McpServer.exe"
 Write-Host "VM agent  : $zip ($([math]::Round((Get-Item $zip).Length / 1MB, 1)) MB)"
+Write-Host "V8 agent  : $xpZip ($([math]::Round((Get-Item $xpZip).Length / 1MB, 1)) MB)"
