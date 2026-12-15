@@ -356,6 +356,31 @@ public sealed class SimaticSession
         return FileResult(file);
     }
 
+    /// <summary>
+    /// Multilingual text export (IS7Project3.S7LSTExport, the command-interface form of "Options > Manage
+    /// Multilingual Text > Export"): display texts with their locations, CSV, into a work folder. The project is
+    /// only read. Returns the texts of S7UserTexts.csv (message texts of block instances and types) grouped by user.
+    /// </summary>
+    public object ExportTexts(string project, string? filter, int limit, int language, int subLanguage)
+    {
+        var p = FindProject(project);
+        var dir = Path.Combine(Path.Combine(_options.WorkDir, Sanitize(Str(p, "Name") ?? "project")), "texts");
+        Directory.CreateDirectory(dir);
+        foreach (var old in Directory.GetFiles(dir)) File.Delete(old);
+        // Path, Format (1 = xls, 2 = csv), source language/sublanguage, target language/sublanguage (same: the
+        // command interface needs one), TextType (1 = titles and comments, 2 = display texts), WithLocation, Overwrite.
+        Call(p, "S7LSTExport", dir, 2, language, subLanguage, language, subLanguage, 2, 1, 1);
+        var file = Path.Combine(dir, "S7UserTexts.csv");
+        var log = Path.Combine(dir, "export.txt");
+        if (!File.Exists(file))
+            return new { file, error = "The export did not produce S7UserTexts.csv: check the language (default 9/1 = English US).",
+                         log = File.Exists(log) ? ReadText(log) : null };
+        var summary = S7TextExport.Summarize(Encoding.GetEncoding(1252).GetString(File.ReadAllBytes(file)), filter,
+                                             limit <= 0 ? 200 : limit);
+        summary["file"] = file;
+        return summary;
+    }
+
     public object BlockSource(string project, string program, IReadOnlyList<string> blocks, bool includeUsedBlocks)
     {
         var p = FindProject(project);

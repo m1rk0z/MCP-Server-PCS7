@@ -123,7 +123,8 @@ Esempio `((A AND B>=2) OR C) AND (D<5)`:
 - Testi dei messaggi per istanza (Event, Origin, Info text...): non sono nel database CFC ma nel server dei messaggi;
   il tool non li scrive. Si cambiano nella scheda Messaggi della Vista oggetti di processo o con
   "Strumenti > Gestisci testi multilingue" (esporta/importa). L'export (CSV `S7UserTexts.csv`, con l'opzione dei
-  punti d'uso) elenca tutti i testi dei messaggi con le istanze che li usano: va bene per leggerli. L'import invece
+  punti d'uso) elenca i testi dei messaggi con le istanze che li usano: per leggerli c'è il tool `s7_export_texts`
+  (testi per istanza, senza il numero di messaggio né la colonna). L'import invece
   sostituisce il testo in tutto il progetto, ignorando i punti d'uso: un testo condiviso cambia su tutte le istanze e
   anche nei tipi FB. Per una sola istanza usare la POV.
 - Larghezza dei blocchi tarata sull'impostazione standard dell'editor (blocchi normali, non larghi).

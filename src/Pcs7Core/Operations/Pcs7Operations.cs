@@ -84,7 +84,7 @@ public sealed class Pcs7Operations : IDisposable
     {
         "s7_list_projects", "s7_project_structure", "s7_list_objects", "s7_object_details", "s7_read_block_code",
         "s7_export_source", "s7_export_symbols", "s7_station_hardware", "s7_export_station",
-        "s7_export_program_structure", "s7_cpu_state",
+        "s7_export_program_structure", "s7_cpu_state", "s7_export_texts",
         "cfc_list_charts", "cfc_read_charts", "cfc_export_charts",
         "opc_status", "opc_browse", "opc_read",
         "wincc_status", "wincc_list_pictures", "wincc_read_picture",
@@ -121,6 +121,7 @@ public sealed class Pcs7Operations : IDisposable
         "s7_export_station" => await S7(() => _s7.ExportStation(a.Str("project"), a.Str("station"))),
         "s7_export_program_structure" => await S7(() => _s7.ExportProgramStructure(a.Str("project"), a.Str("program"))),
         "s7_cpu_state" => await S7(() => _s7.CpuState(a.Str("project"), a.Str("program"))),
+        "s7_export_texts" => await S7(() => _s7.ExportTexts(a.Str("project"), a.OptStr("filter"), a.Int("limit", 200), a.Int("language", 9), a.Int("subLanguage", 1))),
 
         // ---- CFC database, read
         "cfc_list_charts" => await _cfc.ListCharts(a.Str("project"), a.OptStr("filter")),

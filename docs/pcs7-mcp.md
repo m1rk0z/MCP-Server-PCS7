@@ -68,6 +68,7 @@ L'elenco progetti è in cache per 10 minuti.
 | `s7_export_station` | Export configurazione HW in .cfg |
 | `s7_export_program_structure` | Struttura di richiamo dei blocchi (DIF) |
 | `s7_cpu_state` | Stato operativo CPU **online** (RUN/STOP) |
+| `s7_export_texts` | Testi dei messaggi (e altri testi visualizzati) per istanza CFC e tipo FB, via export testi multilingue; sola lettura |
 | `opc_status` / `opc_browse` / `opc_read` | Stato server, navigazione e lettura variabili di processo |
 | `cfc_list_charts` | Chart CFC dal database CFC: nome, commento, numero e tipi di blocchi (filtro sul nome) |
 | `cfc_read_charts` | Contenuto completo dei chart indicati: istanze (nome, tipo, FB/FC, commento), pin con direzione, tipo, valore, flag `changed`, collegamenti `from`/`to` (`chart\blocco.pin`) e `tag` (simbolo/indirizzo) |
