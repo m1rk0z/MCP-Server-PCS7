@@ -9,7 +9,7 @@
     <PlatformTarget>x86</PlatformTarget>
     <AssemblyName>Pcs7AgentXp</AssemblyName>
     <RootNamespace>Pcs7Agent</RootNamespace>
-    <Version>1.5.0</Version>
+    <Version>1.5.1</Version>
     <Product>PCS7 MCP Agent (XP)</Product>
     <NoWarn>$(NoWarn);CS0618;CS8632;CS0436;CS1685;CS8600;CS8601;CS8602;CS8603;CS8604;CS8618;CS8625</NoWarn>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>

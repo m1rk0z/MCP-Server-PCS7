@@ -612,7 +612,40 @@ namespace Pcs7PhTool
                     return c.Path;
             var all = new List<string>();
             foreach (var c in ComponentObjects(false)) if (c.Pictures) all.Add(c.Path);
-            throw new ArgumentException("OS '" + os + "' not found. OS objects: " + (all.Count == 0 ? "none" : string.Join("; ", all.ToArray())));
+            if (all.Count > 0)
+                throw new ArgumentException("OS '" + os + "' not found. OS objects: " + string.Join("; ", all.ToArray()));
+            throw new ArgumentException("OS '" + os + "' not found: no OS object is shown under any 'WinCC Appl.' node. If the project has an OS, "
+                + "SIMATIC Manager did not load it (this happens when it was opened before the WinCC services and SQL instance WINCC were ready): "
+                + "close SIMATIC Manager, check that the WinCC services are running, open the project again and retry. "
+                + "The WinCC project folder is <S7 project>\\wincproj\\<OS name>.");
+        }
+
+        /// <summary>
+        /// Folder of the S7 project that holds the OS (TRANSFER.LOG is written there). In a multiproject the window title gives the
+        /// multiproject folder, so the project folder is read from the "Path on 'Computer'" column of the multiproject object list.
+        /// </summary>
+        private string OsProjectDir(View v, string osPath)
+        {
+            var dir = _ui.ProjectDir();
+            var parts = v.SplitPath(osPath);
+            if (parts.Count < 4) return dir; // <station>\WinCC Appl.\<OS>: a single project
+            try
+            {
+                v.Select(v.Root());
+                foreach (var r in v.Rows())
+                {
+                    if (!string.Equals(View.Col(r, "Object name"), parts[0], StringComparison.OrdinalIgnoreCase)) continue;
+                    foreach (var kv in r)
+                    {
+                        if (!kv.Key.StartsWith("Path on", StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(kv.Value)) continue;
+                        var p = kv.Value.Trim();
+                        if (p.EndsWith(".s7p", StringComparison.OrdinalIgnoreCase)) p = System.IO.Path.GetDirectoryName(p);
+                        if (System.IO.Directory.Exists(p)) return p;
+                    }
+                }
+            }
+            catch (Exception) { }
+            return dir;
         }
 
         private static IntPtr FindChild(IntPtr parent, string cls, int id)
@@ -650,12 +683,12 @@ namespace Pcs7PhTool
         /// The compile log (&lt;project&gt;\TRANSFER.LOG, rewritten by every OS compile): header with the options, the lines that
         /// mention errors or warnings, and the end of the file (summary and duration).
         /// </summary>
-        private JObject TransferLog(DateTime notBefore)
+        private JObject TransferLog(DateTime notBefore, string projectDir)
         {
             try
             {
-                var path = System.IO.Path.Combine(_ui.ProjectDir(), "TRANSFER.LOG");
-                if (!System.IO.File.Exists(path)) return new JObject { ["note"] = "TRANSFER.LOG not found" };
+                var path = System.IO.Path.Combine(projectDir, "TRANSFER.LOG");
+                if (!System.IO.File.Exists(path)) return new JObject { ["note"] = "TRANSFER.LOG not found in " + projectDir };
                 var modified = System.IO.File.GetLastWriteTime(path);
                 var lines = System.IO.File.ReadAllLines(path, System.Text.Encoding.Default);
                 var head = new List<string>();
@@ -684,7 +717,8 @@ namespace Pcs7PhTool
         {
             var v = _ui.Activate(SimaticUi.ComponentView);
             var path = FindOs(v, os);
-            var result = new JObject { ["project"] = _ui.Project, ["os"] = path, ["committed"] = commit };
+            var projectDir = OsProjectDir(v, path);
+            var result = new JObject { ["project"] = _ui.Project, ["os"] = path, ["projectFolder"] = projectDir, ["committed"] = commit };
             if (!commit)
             {
                 result["note"] = "Preview: the OS was found; nothing was compiled. The compile uses the settings of the OS compile dialog as they are (no download).";
@@ -792,7 +826,7 @@ namespace Pcs7PhTool
                 Win32.Sleep(1000);
             }
             result["durationSeconds"] = (int)(DateTime.Now - start).TotalSeconds;
-            result["log"] = TransferLog(start.AddSeconds(-30));
+            result["log"] = TransferLog(start.AddSeconds(-30), projectDir);
             result["wizardPages"] = pages;
             result["messages"] = messages;
             result["statusBar"] = _ui.StatusBar();
