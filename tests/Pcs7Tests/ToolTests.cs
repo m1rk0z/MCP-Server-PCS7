@@ -34,10 +34,10 @@ public class ToolTests
     private static (MethodInfo Method, McpServerToolAttribute Attr) Tool(string name) => Tools().Single(t => t.Attr.Name == name);
 
     [Fact]
-    public void All_38_tools_are_declared_once()
+    public void All_39_tools_are_declared_once()
     {
         var names = Tools().Select(t => t.Attr.Name).ToList();
-        Assert.Equal(38, names.Count);
+        Assert.Equal(39, names.Count);
         Assert.Equal(names.Count, names.Distinct().Count());
     }
 
@@ -79,7 +79,7 @@ public class ToolTests
     /// <summary>Write tools whose preview is done by the agent (confirm is passed through instead of answered locally).</summary>
     private static readonly HashSet<string> AgentPreviewTools = new(StringComparer.Ordinal)
     {
-        "cfc_apply_changes", "wincc_apply_changes", "ph_apply_changes", "ph_update_block_icons", "ph_check_consistency", "os_compile",
+        "cfc_apply_changes", "wincc_apply_changes", "s7_import_texts", "ph_apply_changes", "ph_update_block_icons", "ph_check_consistency", "os_compile",
     };
 
     [Fact]

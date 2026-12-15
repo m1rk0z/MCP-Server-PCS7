@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Text.Json;
+using Newtonsoft.Json.Linq;
 using ModelContextProtocol.Server;
 using Pcs7Mcp.Backend;
 using static Pcs7Mcp.Tools.ToolRunner;
@@ -110,6 +112,27 @@ public sealed class S7WriteTools(IPcs7Backend pcs7)
     {
         if (!confirm) return Task.FromResult(Preview("Change object properties", new { project, program, kind, name, comment, author, family }));
         return RunAsync(() => pcs7.InvokeAsync("s7_set_object_properties", Args(new { project, program, kind, name, comment, author, family })));
+    }
+
+    [McpServerTool(Name = "s7_import_texts", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false),
+     Description("Replaces display texts of the project - message texts of CFC instances and of block types (Event, Info text...), as listed by s7_export_texts - " +
+                 "through the multilingual text import (Options > Manage Multilingual Text > Import, done through the command interface). " +
+                 "The import is a GLOBAL replace by text: every block that uses the old text gets the new one, block types (FB) included; there is no per-instance import. " +
+                 "confirm=false (default) exports the texts and reports, per replacement, who uses the old text (instances 'chart\\block', 'type FBnnn'). " +
+                 "confirm=true imports a file with only these replacements, exports again and reports the check. Texts are matched exactly, placeholders such as '$$BlockComment$$ ' included. " +
+                 "Compile the OS afterwards to bring the texts to WinCC.")]
+    public Task<string> ImportTexts(
+        [Description("Project name or path")] string project,
+        [Description("Array of {from, to}: the exact current text and the new one")] JsonElement replacements,
+        [Description("false (default) = preview: who uses each text; true = import (only after explicit user approval)")] bool confirm = false,
+        [Description("Language (Windows primary language id): 9 = English (default), 7 = German, 16 = Italian")] int language = 9,
+        [Description("Sublanguage id (default 1)")] int subLanguage = 1)
+    {
+        var list = JToken.Parse(replacements.ValueKind == JsonValueKind.String ? replacements.GetString()! : replacements.GetRawText());
+        if (list is not JArray) throw new ArgumentException("replacements must be a JSON array of {from, to}");
+        var args = Args(new { project, confirm, language, subLanguage });
+        args["replacements"] = list;
+        return RunAsync(() => pcs7.InvokeAsync("s7_import_texts", args));
     }
 
     [McpServerTool(Name = "s7_save", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false),

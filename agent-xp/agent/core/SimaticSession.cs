@@ -387,6 +387,97 @@ public sealed class SimaticSession
         return summary;
     }
 
+    /// <summary>Runs the multilingual text export into a fresh folder and returns the S7UserTexts.csv text (or null).</summary>
+    private string? ExportUserTexts(object p, string folder, int language, int subLanguage)
+    {
+        var dir = Path.Combine(Path.Combine(_options.WorkDir, Sanitize(Str(p, "Name") ?? "project")), folder);
+        Directory.CreateDirectory(dir);
+        foreach (var old in Directory.GetFiles(dir)) File.Delete(old);
+        Call(p, "S7LSTExport", dir, 2, language, subLanguage, language, subLanguage, 2, 1, 1);
+        var file = Path.Combine(dir, "S7UserTexts.csv");
+        return File.Exists(file) ? Encoding.GetEncoding(1252).GetString(File.ReadAllBytes(file)) : null;
+    }
+
+    /// <summary>
+    /// Replaces display texts (message texts of instances and block types) through the multilingual text import
+    /// (IS7Project3.S7LSTImport). The import is a GLOBAL replace by text: every block that uses the old text gets the
+    /// new one, block types included. confirm=false: export and report who uses each old text. confirm=true: import a
+    /// file with only the replacements, export again and check.
+    /// </summary>
+    public object ImportTexts(string project, IList<string> from, IList<string> to, int language, int subLanguage, bool confirm)
+    {
+        if (from.Count == 0 || from.Count != to.Count) throw new ArgumentException("replacements: give one {from, to} pair per text");
+        var p = FindProject(project);
+        var before = ExportUserTexts(p, "texts", language, subLanguage)
+                     ?? throw new InvalidOperationException("The text export produced no S7UserTexts.csv: check the language (default 9/1 = English US).");
+        var users = S7TextExport.Users(before);
+        var plan = new List<Dictionary<string, object?>>();
+        var refusals = new List<string>();
+        for (int i = 0; i < from.Count; i++)
+        {
+            List<string>? u;
+            bool found = users.TryGetValue(from[i], out u);
+            int types = 0;
+            if (found) foreach (var x in u!) if (x.StartsWith("type ")) types++;
+            plan.Add(new Dictionary<string, object?>
+            {
+                ["from"] = from[i], ["to"] = to[i], ["found"] = found,
+                ["users"] = found ? u!.Count : 0, ["blockTypes"] = types,
+                ["usedBy"] = found ? (u!.Count > 30 ? u.GetRange(0, 30) : u) : null,
+                ["toAlreadyExists"] = users.ContainsKey(to[i]),
+            });
+            if (!found) refusals.Add($"'{from[i]}' is not a text of this project (exact text, placeholders such as $$BlockComment$$ included)");
+            else if (to[i].Length == 0 || to[i] == from[i]) refusals.Add($"'{from[i]}': the new text is empty or the same");
+        }
+        var result = new Dictionary<string, object?>
+        {
+            ["project"] = Str(p, "Name"),
+            ["replacements"] = plan,
+            ["note"] = "The import replaces each text everywhere it is used, block types (FB) included: there is no per-instance import.",
+            ["refusal"] = refusals.Count > 0 ? string.Join("; ", refusals.ToArray()) + ". Nothing was imported." : null,
+        };
+        if (!confirm || refusals.Count > 0) { result["preview"] = !confirm; return result; }
+
+        var dir = Path.Combine(Path.Combine(_options.WorkDir, Sanitize(Str(p, "Name") ?? "project")), "texts_import");
+        Directory.CreateDirectory(dir);
+        foreach (var old in Directory.GetFiles(dir)) File.Delete(old);
+        File.WriteAllBytes(Path.Combine(dir, "S7UserTexts.csv"),
+                           Encoding.GetEncoding(1252).GetBytes(S7TextExport.BuildImportCsv(before, from, to)));
+        // Path, Format (2 = csv), target language/sublanguage used when the file names none
+        Call(p, "S7LSTImport", dir, 2, language, subLanguage);
+        var log = Path.Combine(dir, "import.txt");
+        if (File.Exists(log))
+        {
+            // the log lists every object; keep the errors, the warnings about something else than missing files, the summary
+            var keep = new List<string>();
+            foreach (var line in ReadText(log).Split('\n'))
+            {
+                var t = line.Trim();
+                if (t.Length == 0) continue;
+                if ((t.StartsWith("WARNING") && t.IndexOf("Unable to find the file", StringComparison.OrdinalIgnoreCase) < 0) ||
+                    t.StartsWith("ERROR") || t.StartsWith("Import completed") || t.StartsWith("Read:")) keep.Add(t);
+            }
+            result["importLog"] = keep;
+            result["importLogFile"] = log;
+        }
+
+        var after = ExportUserTexts(p, "texts", language, subLanguage);
+        var check = new List<object>();
+        if (after != null)
+        {
+            var now = S7TextExport.Users(after);
+            for (int i = 0; i < from.Count; i++)
+            {
+                List<string>? u;
+                check.Add(new { from = from[i], fromStillUsedBy = now.ContainsKey(from[i]) ? now[from[i]].Count : 0,
+                                to = to[i], toUsedBy = now.TryGetValue(to[i], out u) ? u!.Count : 0 });
+            }
+        }
+        result["verified"] = check;
+        result.Remove("refusal");
+        return result;
+    }
+
     public object BlockSource(string project, string program, string[] blocks, bool includeUsedBlocks)
     {
         var p = FindProject(project);

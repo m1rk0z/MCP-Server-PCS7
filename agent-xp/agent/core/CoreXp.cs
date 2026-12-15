@@ -491,7 +491,7 @@ namespace Pcs7Core.Operations
         {
             "s7_import_source", "s7_compile_source", "s7_compile_charts", "s7_compile_station",
             "s7_import_symbols", "s7_import_station", "s7_set_object_properties", "s7_save", "opc_write",
-            "cfc_apply_changes", "wincc_apply_changes",
+            "cfc_apply_changes", "wincc_apply_changes", "s7_import_texts",
             "ph_apply_changes", "ph_update_block_icons", "ph_check_consistency", "os_compile",
         }, StringComparer.Ordinal);
 
@@ -617,6 +617,7 @@ namespace Pcs7Core.Operations
             "s7_import_station" => S7(() => _s7.ImportStation(a.Str("project"), a.Str("filePath"))),
             "s7_set_object_properties" => S7(() => _s7.SetItemProperties(a.Str("project"), a.Str("program"), a.Str("kind"), a.Str("name"), a.OptStr("comment"), a.OptStr("author"), a.OptStr("family"))),
             "s7_save" => S7(() => _s7.Save()),
+            "s7_import_texts" => S7(() => ImportTexts(a)),
             "cfc_apply_changes" => _cfc.ApplyChanges(a.Str("project"), a.Raw("changes") as JArray, a.Bool("confirm"), a.OptStr("database")),
             "wincc_status" => _wincc.Status(),
             "wincc_list_pictures" => _wincc.Pictures(a.Bool("all")),
@@ -630,6 +631,19 @@ namespace Pcs7Core.Operations
 
             _ => throw new ArgumentException($"Unknown operation '{op}'"),
         };
+
+        private object ImportTexts(Args a)
+        {
+            var from = new List<string>();
+            var to = new List<string>();
+            if (a.Raw("replacements") is JArray list)
+                foreach (var r in list)
+                {
+                    from.Add((string?)r["from"] ?? throw new ArgumentException("replacements: every item needs 'from'"));
+                    to.Add((string?)r["to"] ?? throw new ArgumentException("replacements: every item needs 'to'"));
+                }
+            return _s7.ImportTexts(a.Str("project"), from, to, a.Int("language", 9), a.Int("subLanguage", 1), a.Bool("confirm"));
+        }
 
         private void MaterializeUploads(Args a)
         {

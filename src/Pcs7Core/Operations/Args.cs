@@ -35,6 +35,11 @@ public sealed class Args
         var t => new[] { t.ToString() },
     };
 
+    /// <summary>A structured argument (array/object); a JSON array sent as a string is parsed.</summary>
+    public JToken? Raw(string name) => Get(name) is { } t
+        ? (t.Type == JTokenType.String && ((string)t!).TrimStart().StartsWith("[") ? JToken.Parse((string)t!) : t)
+        : null;
+
     public void Set(string name, string value) => _o[name] = value;
 
     public void Remove(string name) => _o.Remove(name);

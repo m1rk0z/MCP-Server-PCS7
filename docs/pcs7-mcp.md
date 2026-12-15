@@ -103,6 +103,7 @@ per disassemblaggio su CFC V10.0 SP1). Dettagli in [cfc-db-api.md](cfc-db-api.md
 | `s7_import_station` | Importa stazione da .cfg |
 | `s7_set_object_properties` | Commento/autore/famiglia di un oggetto |
 | `s7_save` | Salva le modifiche fatte via interfaccia di comando |
+| `s7_import_texts` | Sostituisce testi visualizzati (testi dei messaggi di istanze e tipi FB) con l'import dei testi multilingue. **Sostituzione globale per testo**: cambia ovunque il testo è usato, tipi FB compresi. L'anteprima (eseguita sulla macchina PCS 7) dice chi usa ogni testo; dopo l'import riesporta e verifica |
 | `opc_write` | Scrive un valore nel **processo in esercizio** |
 
 ### Scrittura su chart, pagine e gerarchia (solo `read-write`, solo agente PCS 7 V8)

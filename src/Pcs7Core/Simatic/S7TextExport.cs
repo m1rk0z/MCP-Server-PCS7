@@ -148,4 +148,67 @@ public static class S7TextExport
             result["truncated"] = $"{matched - outInstances.Count} more instances: narrow the filter or raise the limit.";
         return result;
     }
+
+    // ------------------------------------------------------------------ import (global replace)
+
+    private static bool IsHeader(List<string> f) =>
+        f.Count < 3 || f[0].StartsWith("//") || f[0].StartsWith("$_");
+
+    /// <summary>Who uses each text: "chart\\block" for instances, "type FBnnn" for block types, the path otherwise.</summary>
+    public static Dictionary<string, List<string>> Users(string text)
+    {
+        var users = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var records = ReadRecords(text);
+        for (int r = 0; r < records.Count; r++)
+        {
+            var f = records[r];
+            if (f.Count > 0 && f[0] == "$_Languages") { r++; continue; }
+            if (IsHeader(f)) continue;
+            var list = new List<string>();
+            foreach (var raw in f[2].Split('\n'))
+            {
+                var loc = raw.Trim();
+                if (loc.Length == 0) continue;
+                var parts = loc.Split('\\');
+                int ci = Array.IndexOf(parts, "Charts"), bi = Array.IndexOf(parts, "Blocks");
+                string u = ci > 0 && ci + 2 < parts.Length ? parts[ci + 1] + "\\" + parts[ci + 2]
+                         : bi > 0 && bi + 1 < parts.Length ? "type " + parts[bi + 1]
+                         : loc;
+                if (!list.Contains(u)) list.Add(u);
+            }
+            users[f[0]] = list;
+        }
+        return users;
+    }
+
+    private static string Quote(string s) => "\"" + s.Replace("\"", "\"\"") + "\"";
+
+    /// <summary>
+    /// An import file with the header of an export (languages, text type) and one record per replacement:
+    /// "old text";"new text";"" . The import replaces the text everywhere it is used (the location is ignored).
+    /// </summary>
+    public static string BuildImportCsv(string exportText, IList<string> from, IList<string> to)
+    {
+        var sb = new StringBuilder();
+        var records = ReadRecords(exportText);
+        for (int r = 0; r < records.Count; r++)
+        {
+            var f = records[r];
+            bool languages = f.Count > 0 && f[0] == "$_Languages";
+            if (!languages && !IsHeader(f)) break;          // header ends at the first text record
+            var q = new List<string>();
+            foreach (var x in f) q.Add(Quote(x));
+            sb.Append(string.Join(";", q.ToArray())).Append("\r\n");
+            if (languages && r + 1 < records.Count)
+            {
+                var l = new List<string>();
+                foreach (var x in records[r + 1]) l.Add(Quote(x));
+                sb.Append(string.Join(";", l.ToArray())).Append("\r\n");
+                r++;
+            }
+        }
+        for (int k = 0; k < from.Count; k++)
+            sb.Append(Quote(from[k])).Append(';').Append(Quote(to[k])).Append(";\"\"\r\n");
+        return sb.ToString();
+    }
 }
