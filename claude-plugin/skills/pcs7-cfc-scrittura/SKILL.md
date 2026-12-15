@@ -43,7 +43,7 @@ Percorsi dei pin nella forma `chart\blocco.pin`; i membri di struttura con il pu
 | `getPositions` | `chart` | sola lettura |
 | `checkLayout` | `chart`, `fix` (default false) | blocchi che l'editor disegna senza pin; `fix:true` li sposta nel posto libero più vicino |
 | `setBlockAttributes` | `chart`, `block`, `operatorControl`, `createBlockIcon`, `blockIcon` (es. `"1"`), `readBack` | servizio e supervisione (`S7_m_c`) = variabili WinCC e icona; ignorato se il tipo non lo prevede (avviso) |
-| `setPinAttributes` | `chart`, `block`, `pin`, `archive` none/shortterm/longterm | archiviazione del pin (solo pin con `S7_m_c` nel tipo) |
+| `setPinAttributes` | `chart`, `block`, `pin`, `archive` none/shortterm/longterm, `unit`, `shortcut`, `text0`, `text1` (max 16 caratteri, "" = togli) | archiviazione del pin (solo pin con `S7_m_c` nel tipo); unità, sigla e testi 0/1 solo dove il tipo li dichiara |
 | `getAttributes` | `chart`, `block`, `all` | attributi OS del blocco e dei pin |
 | `addInterfacePin` | `chart`, `name`, `dir` IN/OUT/IN_OUT, `type` BOOL/INT/REAL/..., `value` | |
 | `createChart` | `name` (max 22), `parent` (chart esistente), `comment`, `sfc` | solo chart **annidati**: i chart di primo livello si creano in SIMATIC Manager |
@@ -117,9 +117,11 @@ Esempio `((A AND B>=2) OR C) AND (D<5)`:
 ## Limiti noti (PCS 7 V8.0)
 
 - Chart di primo livello: non creabili via API (vanno fatti in SIMATIC Manager).
-- Unità, sigla e testi 0/1 dei pin (`S7_unit`, `S7_shortcut`, `S7_string_0/1`): sui blocchi APL sono in sola lettura
-  (grigi nella Vista oggetti di processo); l'unità mostrata viene dai parametri `PV_Unit`/`MV_Unit` (codice APL, es.
-  1001 = °C), da cambiare con `setValue`. Il tool li rifiuta; sui tipi non APL non sono ancora verificati.
+- Unità, sigla e testi 0/1 dei pin (`unit`, `shortcut`, `text0`, `text1` di `setPinAttributes`): si scrivono solo sui
+  pin il cui tipo di blocco dichiara quell'attributo (es. `RbkUnit` di MotSpdCL, `Logic` di Intlk08, i pin `OBxx_ATTN`
+  di CPU_RT); gli altri sono grigi nella Vista oggetti di processo e il tool rifiuta con la spiegazione. Ogni scrittura
+  viene riletta. L'unità mostrata dai faceplate APL analogici viene invece da `PV_Unit`/`MV_Unit` (codice APL, es.
+  1001 = °C): si cambia con `setValue`. Verificato su PCS 7 V8.0 SP1.
 - Testi dei messaggi (Event, Origin, Info text...): non sono nel database CFC ma nel server dei messaggi, quindi
   `cfc_apply_changes` non li tocca.
   - **Leggerli**: `s7_export_texts` (testi per istanza `chart\blocco` e per tipo FB, filtro, lingua). Non dice a
