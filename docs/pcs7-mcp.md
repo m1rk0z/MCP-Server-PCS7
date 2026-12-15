@@ -73,6 +73,8 @@ L'elenco progetti è in cache per 10 minuti.
 | `cfc_list_charts` | Chart CFC dal database CFC: nome, commento, numero e tipi di blocchi (filtro sul nome) |
 | `cfc_read_charts` | Contenuto completo dei chart indicati: istanze (nome, tipo, FB/FC, commento), pin con direzione, tipo, valore, flag `changed`, collegamenti `from`/`to` (`chart\blocco.pin`) e `tag` (simbolo/indirizzo) |
 | `cfc_export_charts` | Stesso contenuto per tutti i chart (o filtrati) in un file JSON in `export\<progetto>\cfc\`; restituisce solo il riepilogo |
+| `wincc_status` / `wincc_list_pictures` / `wincc_read_picture` | Progetto OS aperto in WinCC Explorer, elenco pagine `.pdl`, oggetti di una pagina con dinamiche (variabili, cicli, script). Solo agente PCS 7 V8 |
+| `ph_read` | Gerarchia tecnologica: cartelle, chart e pagine assegnati, oggetti non assegnati (`includeUnassigned`). Solo agente PCS 7 V8, con SIMATIC Manager aperto sul progetto |
 
 ### Lettura dei chart CFC (aggiunta 17/09/2026)
 
@@ -103,6 +105,20 @@ per disassemblaggio su CFC V10.0 SP1). Dettagli in [cfc-db-api.md](cfc-db-api.md
 | `s7_save` | Salva le modifiche fatte via interfaccia di comando |
 | `opc_write` | Scrive un valore nel **processo in esercizio** |
 
+### Scrittura su chart, pagine e gerarchia (solo `read-write`, solo agente PCS 7 V8)
+
+Per questi strumenti l'anteprima (`confirm=false`) la esegue l'agente sulla macchina PCS 7, perché serve il
+progetto vero: il server le passa `confirm` così com'è.
+
+| Tool | Cosa fa |
+|---|---|
+| `cfc_apply_changes` | Modifiche ai chart CFC/SFC direttamente nel database CFC, in una sola transazione: valori, collegamenti, blocchi nuovi (con posizione automatica e archiviazione copiata dalle altre istanze del tipo), cancellazione di blocchi, posizioni, pin visibili, attributi OS (S7_m_c, icona, archiviazione), chart nel chart, I/O di chart, commenti, SFC. L'anteprima esegue tutto e annulla la transazione |
+| `wincc_apply_changes` | Pagine WinCC via Graphics Designer: pagine e oggetti nuovi, proprietà, collegamenti alle variabili, posizioni, copia di oggetti (icone di blocco). L'anteprima applica e chiude senza salvare. Nessuna cancellazione |
+| `ph_apply_changes` | Gerarchia tecnologica: crea e rinomina cartelle, sposta chart e pagine (comandi di SIMATIC Manager, senza annullamento) |
+| `ph_update_block_icons` | "Crea/aggiorna icone di blocco" su una cartella della gerarchia |
+| `ph_check_consistency` | "Verifica consistenza" della gerarchia; scrive solo il proprio log |
+| `os_compile` | Compilazione OS con la procedura guidata (mai download nell'OS) |
+
 ### Cosa viene sovrascritto: controlli prima della scrittura
 
 Compilare una sorgente e importare simboli sovrascrivono senza chiedere. Per questo il server legge
@@ -132,7 +148,8 @@ in TIA Portal.
 
 ### Escluso volutamente
 
-Download/caricamento nel PLC, avvio/arresto CPU, cancellazione di oggetti, memory card,
+Download/caricamento nel PLC, avvio/arresto CPU, cancellazione di oggetti (unica eccezione: `deleteBlock` di
+`cfc_apply_changes`, un blocco in un chart con i suoi collegamenti, con anteprima), memory card,
 comandi H-System: operazioni ad alto rischio su impianto, da fare da SIMATIC Manager.
 
 ## Note operative

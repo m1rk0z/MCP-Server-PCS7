@@ -21,13 +21,18 @@ Funziona in due modi:
 **Lettura** — elenco progetti e multiprogetti, struttura di stazioni e programmi, elenco di blocchi,
 sorgenti e chart, proprietà degli oggetti, codice dei blocchi offline (AWL generato da `GenerateSource`),
 export di sorgenti, simboli, configurazione hardware e struttura di richiamo, stato CPU online,
-contenuto completo dei chart CFC (blocchi, pin, valori, interconnessioni, tag) e lettura di variabili via OPC UA.
+contenuto completo dei chart CFC (blocchi, pin, valori, interconnessioni, tag), testi dei messaggi per istanza
+(export dei testi multilingue) e lettura di variabili via OPC UA. Con l'agente PCS 7 V8 anche pagine WinCC
+(oggetti e dinamiche) e gerarchia tecnologica.
 
 **Scrittura** (solo con `--access-mode read-write`, sempre con anteprima e conferma esplicita) —
 import e compilazione di sorgenti, compilazione dei chart e dell'hardware, import di simboli e stazioni,
-proprietà degli oggetti, salvataggio del progetto, scrittura di una variabile OPC UA.
+proprietà degli oggetti, salvataggio del progetto, scrittura di una variabile OPC UA. Con l'agente PCS 7 V8 anche
+modifica dei chart CFC/SFC (valori, collegamenti, blocchi nuovi, attributi OS e archiviazione), pagine WinCC,
+gerarchia tecnologica, icone di blocco e compilazione OS.
 
-**Escluso di proposito**: download nel PLC, avvio/arresto CPU, cancellazione di oggetti, memory card,
+**Escluso di proposito**: download nel PLC, avvio/arresto CPU, cancellazione di oggetti (salvo un blocco CFC con
+`deleteBlock`, con anteprima), memory card,
 comandi H-System. Sono operazioni ad alto rischio su impianto e vanno fatte da SIMATIC Manager.
 
 L'elenco completo degli strumenti è in [docs/pcs7-mcp.md](docs/pcs7-mcp.md).
@@ -153,6 +158,8 @@ sicurezza, ricavate da lavori reali:
 | `s7-modifica-sicura` | Modificare un programma S7 in produzione: confronto online/offline, import, compilazione e salvataggio con conferma, mai download |
 | `s7-diagnosi-vat` | Diagnosi in sola lettura, VAT in testo da incollare in SIMATIC Manager, registrazioni per guasti intermittenti |
 | `pcs7-cfc-lettura` | Seguire segnali e parametri nei chart CFC |
+| `pcs7-cfc-scrittura` | Modificare chart CFC/SFC con `cfc_apply_changes`: anteprima, posizioni, attributi OS e archiviazione, limiti noti |
+| `wincc-pagine` | Leggere e modificare pagine WinCC: oggetti, proprietà, collegamenti alle variabili, icone di blocco |
 
 ```
 /plugin marketplace add m1rk0z/MCP-Server-PCS7
@@ -167,8 +174,9 @@ Oppure con la CLI delle skill: `npx skills add m1rk0z/MCP-Server-PCS7`.
   sul progetto aperto: usarla solo su copie o con un backup.
 - `opc_write` scrive **sul processo in esercizio**: l'anteprima mostra il valore attuale e
   l'operazione richiede una conferma esplicita.
-- L'accesso al database CFC usa un'API Siemens non documentata. È in sola lettura, ma resta
-  una scelta a proprio rischio.
+- L'accesso al database CFC usa un'API Siemens non documentata. La lettura è in sola lettura;
+  la scrittura (`cfc_apply_changes`, solo con l'agente PCS 7 V8) usa una transazione che si conferma
+  solo con `confirm=true`. Resta una scelta a proprio rischio: lavorare su copie o con un backup.
 - Progetto indipendente, non affiliato né supportato da Siemens. SIMATIC, PCS 7, STEP 7 e WinCC
   sono marchi di Siemens AG.
 
