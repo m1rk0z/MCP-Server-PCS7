@@ -120,12 +120,15 @@ Esempio `((A AND B>=2) OR C) AND (D<5)`:
 - Unità, sigla e testi 0/1 dei pin (`S7_unit`, `S7_shortcut`, `S7_string_0/1`): sui blocchi APL sono in sola lettura
   (grigi nella Vista oggetti di processo); l'unità mostrata viene dai parametri `PV_Unit`/`MV_Unit` (codice APL, es.
   1001 = °C), da cambiare con `setValue`. Il tool li rifiuta; sui tipi non APL non sono ancora verificati.
-- Testi dei messaggi per istanza (Event, Origin, Info text...): non sono nel database CFC ma nel server dei messaggi;
-  il tool non li scrive. Si cambiano nella scheda Messaggi della Vista oggetti di processo o con
-  "Strumenti > Gestisci testi multilingue" (esporta/importa). L'export (CSV `S7UserTexts.csv`, con l'opzione dei
-  punti d'uso) elenca i testi dei messaggi con le istanze che li usano: per leggerli c'è il tool `s7_export_texts`
-  (testi per istanza, senza il numero di messaggio né la colonna). L'import invece
-  sostituisce il testo in tutto il progetto, ignorando i punti d'uso: un testo condiviso cambia su tutte le istanze e
-  anche nei tipi FB. Per una sola istanza usare la POV.
+- Testi dei messaggi (Event, Origin, Info text...): non sono nel database CFC ma nel server dei messaggi, quindi
+  `cfc_apply_changes` non li tocca.
+  - **Leggerli**: `s7_export_texts` (testi per istanza `chart\blocco` e per tipo FB, filtro, lingua). Non dice a
+    quale messaggio (MsgEvID/SIG) o colonna appartiene un testo.
+  - **Cambiarli ovunque**: `s7_import_texts` con `[{from, to}]`. È una sostituzione **globale per testo**: cambia su
+    tutte le istanze che usano quel testo e anche nei tipi FB. Mostrare sempre all'utente l'anteprima (chi usa il
+    testo) prima di `confirm=true`; il testo va scritto esatto, `$$BlockComment$$ ` compreso. Dopo, compilare l'OS.
+  - **Cambiarli su una sola istanza**: oggi solo a mano, nella scheda Messaggi della Vista oggetti di processo. Un
+    testo già diverso su una sola istanza (vedi `s7_export_texts`) si può poi cambiare con `s7_import_texts`, perché
+    è usato solo lì.
 - Larghezza dei blocchi tarata sull'impostazione standard dell'editor (blocchi normali, non larghi).
 - Tipi di blocco nuovi nella cartella chart: si importano una volta dall'editor CFC.

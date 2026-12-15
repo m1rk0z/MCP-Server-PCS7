@@ -30,7 +30,7 @@ public sealed class Pcs7Operations : IDisposable
         "s7_import_source", "s7_compile_source", "s7_compile_charts", "s7_compile_station",
         "s7_import_symbols", "s7_import_station", "s7_set_object_properties", "s7_save", "opc_write",
         "cfc_apply_changes",
-        "wincc_apply_changes",
+        "wincc_apply_changes", "s7_import_texts",
         "ph_apply_changes", "ph_update_block_icons", "ph_check_consistency", "os_compile",
     };
 
@@ -128,6 +128,19 @@ public sealed class Pcs7Operations : IDisposable
 
     private Task<object> S7(Func<object> f) => _s7.RunAsync(f);
 
+    private object ImportTexts(Args a)
+    {
+        var from = new List<string>();
+        var to = new List<string>();
+        if (a.Raw("replacements") is JArray list)
+            foreach (var r in list)
+            {
+                from.Add((string?)r["from"] ?? throw new ArgumentException("replacements: every item needs 'from'"));
+                to.Add((string?)r["to"] ?? throw new ArgumentException("replacements: every item needs 'to'"));
+            }
+        return _s7.ImportTexts(a.Str("project"), from, to, a.Int("language", 9), a.Int("subLanguage", 1), a.Bool("confirm"));
+    }
+
     private async Task<object> Dispatch(string op, Args a) => op switch
     {
         // ---- engineering, read
@@ -167,6 +180,7 @@ public sealed class Pcs7Operations : IDisposable
         "s7_import_symbols" => await S7(() => _s7.ImportSymbols(a.Str("project"), a.Str("program"), a.Str("filePath"), a.OptStr("mode") ?? "insert", a.StrArray("keepSafe"))),
         "s7_import_station" => await S7(() => _s7.ImportStation(a.Str("project"), a.Str("filePath"))),
         "s7_set_object_properties" => await S7(() => _s7.SetItemProperties(a.Str("project"), a.Str("program"), a.Str("kind"), a.Str("name"), a.OptStr("comment"), a.OptStr("author"), a.OptStr("family"))),
+        "s7_import_texts" => await S7(() => ImportTexts(a)),
         "s7_save" => await S7(() => _s7.Save()),
         "cfc_apply_changes" => throw new NotSupportedException("cfc_apply_changes is implemented by the PCS 7 V8 agent (Pcs7AgentXp) only so far: the CFC write API has not been verified on this CFC version."),
         "wincc_status" or "wincc_list_pictures" or "wincc_read_picture" or "wincc_apply_changes" => throw new NotSupportedException("WinCC picture tools are implemented by the PCS 7 V8 agent (Pcs7AgentXp) only so far."),
