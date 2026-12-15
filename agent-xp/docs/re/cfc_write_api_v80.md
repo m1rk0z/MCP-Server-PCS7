@@ -1181,15 +1181,24 @@ the 9 archive tags of the editor-made instances (CPI_In, MV, MV_HiAct, MV_LoAct,
 RbkOut, SP). `AutAct.Value` is archived in the instances too but the OS compile creates no tag for it (same for
 the editor-made instances).
 
-### 14.6 Unit, identifier, text 0/1 on APL blocks
+### 14.6 Unit, identifier, text 0/1 of pins (VERIFIED on PCS 7 V8.0 SP1, copy of a plant project)
 
-In the Process Object View (Parameters and Signals tabs) the columns Unit, Identifier, Text 0 and Text 1 are grey
-(read-only) for every pin of the APL blocks of the sandbox; typing into them is not accepted. The unit shown for
-PIDConL comes from the parameters `PV_Unit` / `MV_Unit` (value = APL unit code, e.g. 1001 = degC), set with setValue.
-`iea_PtvParaInfoSet(para, info, s)` (text slots: flag +0x1B8/+0x1BC, +0x1D0/+0x1D4, +0x1E8/+0x1EC, +0x200/+0x204,
-char[0x10]) and `cfc_ParaAttrSet` selectors 4-7 return OK for some data types (slots 0x1B8/0x1D0 on REAL, 0x1E8/0x200
-on BOOL, else 0x10293) but nothing is stored that the POV or the readers show. Not offered by the tool; to be
-checked on non-APL block types that declare S7_unit / S7_string_0/1 (none in the sandbox).
+`cfc_ParaAttrSet` selectors **4 = `S7_string_0` (text 0), 5 = `S7_string_1` (text 1), 6 = `S7_shortcut`, 7 = `S7_unit`**
+(text pointer at +0x14, buffer 0x11; value 2 = delete). Read back with `cfc_ParasGetAll` (+0x198, +0x1B0, +0x1C8,
++0x1E0). The value is stored **only on pins whose block type declares the attribute** in its interface:
+
+| Pin | Before | Written (preview, then commit + restore for the unit) |
+|---|---|---|
+| `@CPU_RT.OB30_ATTN` (CPU_RT) | text0 "0", text1 "1" | "MCP0" / "MCP1" |
+| `<motor>.RbkUnit` (MotSpdCL, APL) | unit "%" | "rpm", committed, read back in a new transaction, restored "%" |
+| `<interlock>.Logic` (Intlk08, APL) | texts "OR"/"AND" | text0 "O" |
+
+On a pin that does not declare it the call returns 0x10293 (e.g. `DISP_32_REAL.REAL_01` unit/shortcut, `EN` texts)
+or OK without storing anything (e.g. `REAL_01` text0): these pins are grey in the Process Object View. So the earlier
+conclusion "read-only on APL blocks" was wrong: APL pins that declare the attribute (e.g. `RbkUnit`) are writable;
+the unit shown by APL analog faceplates comes from `PV_Unit` / `MV_Unit` (setValue). `setPinAttributes` writes
+unit / shortcut / text0 / text1 and refuses with this explanation when the read-back does not match.
+`iea_PtvParaInfoSet` (the POV setter) is not needed.
 
 ### 14.7 Message texts of block instances (NOT solved)
 

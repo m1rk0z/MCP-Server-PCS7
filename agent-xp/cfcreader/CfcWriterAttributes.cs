@@ -196,11 +196,34 @@ namespace Pcs7CfcReader
                 if (code != 0 && a.OperatorMonitor == 0) throw new InvalidOperationException(pin + " is not operator-monitorable (S7_m_c false in the block type): it cannot be archived");
                 SetPinAttr(targetId, 11, code, null, 0, "S7_archive (" + target + ")"); done.Add("archive on " + target);
             }
-            foreach (var k in new[] { "unit", "shortcut", "text0", "text1" })
-                if (c[k] != null)
-                    throw new NotSupportedException(k + ": unit, identifier and text 0/1 are not offered. On APL blocks they are read-only " +
-                        "(grey in the Process Object View; APL takes the unit from the PV_Unit/MV_Unit parameters: use setValue). " +
-                        "The API accepts them without effect; other block types not verified yet");
+            // cfc_ParaAttrSet selectors 4 = S7_string_0, 5 = S7_string_1, 6 = S7_shortcut, 7 = S7_unit (text buffer 0x11; value 2 =
+            // delete). VERIFIED on PCS 7 V8.0 SP1: stored only on pins whose block type declares the attribute (e.g. CPU_RT.OB30_ATTN
+            // texts, MotSpdCL.RbkUnit unit, Intlk08.Logic texts); on other pins the call returns OK or 0x10293 and stores nothing,
+            // so every write is read back and refused if it did not stick.
+            var texts = new[] { new { Key = "text0", Sel = 4 }, new { Key = "text1", Sel = 5 }, new { Key = "shortcut", Sel = 6 }, new { Key = "unit", Sel = 7 } };
+            foreach (var t in texts)
+            {
+                if (c[t.Key] == null) continue;
+                var value = (string)c[t.Key] ?? "";
+                if (value.Length > 16) throw new ArgumentException(t.Key + ": at most 16 characters");
+                if (a.OperatorMonitor == 0) throw new InvalidOperationException(pin + " is not operator-monitorable (S7_m_c false in the block type): " + t.Key + " cannot be set");
+                const string notDeclared = "the block type does not declare this attribute for the pin (S7_unit / S7_shortcut / S7_string_0 / S7_string_1 " +
+                    "in the FB interface; such pins are grey in the Process Object View). APL analog blocks take the shown unit from PV_Unit/MV_Unit (setValue).";
+                try
+                {
+                    if (value.Length == 0) SetPinAttr(a.Id, t.Sel, 2, "", 0x11, t.Key + " (" + a.Name + ")");   // value 2 = delete
+                    else SetPinAttr(a.Id, t.Sel, 0, value, 0x11, t.Key + " (" + a.Name + ")");
+                }
+                catch (Exception ex) when (ex.Message.IndexOf("010293", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    throw new NotSupportedException(t.Key + " refused on " + chart + "\\" + b.Name + "." + a.Name + ": " + notDeclared);
+                }
+                var back = ReadPinAttrs(b.Id).FirstOrDefault(x => x.Id == a.Id);
+                string got = back == null ? null : t.Sel == 4 ? back.Text0 : t.Sel == 5 ? back.Text1 : t.Sel == 6 ? back.Shortcut : back.Unit;
+                if (got != value)
+                    throw new NotSupportedException(t.Key + " was not stored on " + chart + "\\" + b.Name + "." + a.Name + " (read back: '" + got + "'): " + notDeclared);
+                done.Add(t.Key + " = '" + value + "'");
+            }
             var now = ReadPinAttrs(b.Id).FirstOrDefault(x => x.Id == targetId);
             var res = new JObject { ["block"] = chart + "\\" + b.Name, ["set"] = done };
             if (now != null) res["now"] = PinJson(now);
