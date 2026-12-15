@@ -15,6 +15,7 @@ public class ToolTests
     {
         typeof(S7ReadTools), typeof(S7WriteTools), typeof(CfcTools),
         typeof(OpcUaReadTools), typeof(OpcUaWriteTools), typeof(StatusTools),
+        typeof(CfcWriteTools), typeof(WinccTools), typeof(WinccWriteTools), typeof(PhTools), typeof(PhWriteTools),
     };
 
     public static IEnumerable<(MethodInfo Method, McpServerToolAttribute Attr)> Tools() =>
@@ -33,10 +34,10 @@ public class ToolTests
     private static (MethodInfo Method, McpServerToolAttribute Attr) Tool(string name) => Tools().Single(t => t.Attr.Name == name);
 
     [Fact]
-    public void All_27_tools_are_declared_once()
+    public void All_38_tools_are_declared_once()
     {
         var names = Tools().Select(t => t.Attr.Name).ToList();
-        Assert.Equal(27, names.Count);
+        Assert.Equal(38, names.Count);
         Assert.Equal(names.Count, names.Distinct().Count());
     }
 
@@ -56,7 +57,8 @@ public class ToolTests
         var (_, a) = Tool(name);
         var writes = Pcs7Operations.WriteOperations.Contains(name);
         Assert.Equal(!writes, a.ReadOnly);
-        Assert.Equal(writes, a.Destructive);   // every write can overwrite project data or act on the live process
+        // every write can overwrite project data or act on the live process; the consistency check only rewrites its own log
+        if (name != "ph_check_consistency") Assert.Equal(writes, a.Destructive);
         Assert.False(a.OpenWorld);             // only the local PCS 7 project / plant, never the internet
         if (!writes) Assert.True(a.Idempotent);
     }
@@ -74,6 +76,12 @@ public class ToolTests
         Assert.NotNull(ann.OpenWorldHint);
     }
 
+    /// <summary>Write tools whose preview is done by the agent (confirm is passed through instead of answered locally).</summary>
+    private static readonly HashSet<string> AgentPreviewTools = new(StringComparer.Ordinal)
+    {
+        "cfc_apply_changes", "wincc_apply_changes", "ph_apply_changes", "ph_update_block_icons", "ph_check_consistency", "os_compile",
+    };
+
     [Fact]
     public void Write_tools_only_preview_without_confirm()
     {
@@ -82,6 +90,13 @@ public class ToolTests
             if (a.Name == "s7_save") continue; // no confirm step: it only saves changes already confirmed
             var backend = new FakeBackend();
             var result = Invoke(method, backend, confirm: false);
+            if (AgentPreviewTools.Contains(a.Name!))
+            {
+                // the preview runs on the PCS 7 machine (it needs the project): the call must say confirm=false
+                var call = Assert.Single(backend.Calls);
+                Assert.False(call.Args.Value<bool>("confirm"));
+                continue;
+            }
             Assert.Contains("\"preview\": true", result);
             Assert.DoesNotContain(backend.Calls, c => Pcs7Operations.WriteOperations.Contains(c.Op));
         }
@@ -97,7 +112,7 @@ public class ToolTests
         var call = Assert.Single(backend.Calls);
         Assert.Equal(name, call.Op);
         var expected = method.GetParameters().Select(p => p.Name!).Where(p => p != "confirm").OrderBy(p => p);
-        Assert.Equal(expected, call.Args.Properties().Select(p => p.Name).OrderBy(p => p));
+        Assert.Equal(expected, call.Args.Properties().Select(p => p.Name).Where(p => p != "confirm").OrderBy(p => p));
     }
 
     /// <summary>Calls a tool with a dummy value for every parameter.</summary>
@@ -109,10 +124,12 @@ public class ToolTests
     }
 
     internal static object Dummy(Type t) =>
+        Nullable.GetUnderlyingType(t) is { } u ? Dummy(u) :
         t == typeof(string) ? "x" :
         t == typeof(string[]) ? new[] { "x" } :
         t == typeof(bool) ? true :
         t == typeof(int) ? 1 :
+        t == typeof(System.Text.Json.JsonElement) ? System.Text.Json.JsonDocument.Parse("[]").RootElement :
         throw new NotSupportedException(t.Name);
 }
 

@@ -6,8 +6,7 @@ description: Lettura e analisi dei chart CFC di un progetto PCS 7 tramite il ser
 # Lettura dei chart CFC
 
 I chart si leggono direttamente dal database CFC del progetto, in sola lettura (la transazione viene
-sempre annullata). Non si modifica nulla: interconnessioni e parametri dei chart si cambiano solo
-dall'editor CFC.
+sempre annullata). Per modificarli vedi la skill `pcs7-cfc-scrittura` (`cfc_apply_changes`).
 
 ## Prima di iniziare
 

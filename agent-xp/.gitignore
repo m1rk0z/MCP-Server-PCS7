@@ -1,0 +1,6 @@
+bin/
+obj/
+dist/
+setup/payload/
+*.dll
+__pycache__/

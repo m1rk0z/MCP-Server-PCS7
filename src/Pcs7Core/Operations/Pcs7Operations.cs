@@ -29,6 +29,9 @@ public sealed class Pcs7Operations : IDisposable
     {
         "s7_import_source", "s7_compile_source", "s7_compile_charts", "s7_compile_station",
         "s7_import_symbols", "s7_import_station", "s7_set_object_properties", "s7_save", "opc_write",
+        "cfc_apply_changes",
+        "wincc_apply_changes",
+        "ph_apply_changes", "ph_update_block_icons", "ph_check_consistency", "os_compile",
     };
 
     /// <summary>Suffix of an argument carrying the base64 content of the file named by the argument itself (remote upload).</summary>
@@ -81,9 +84,11 @@ public sealed class Pcs7Operations : IDisposable
     {
         "s7_list_projects", "s7_project_structure", "s7_list_objects", "s7_object_details", "s7_read_block_code",
         "s7_export_source", "s7_export_symbols", "s7_station_hardware", "s7_export_station",
-        "s7_export_program_structure", "s7_cpu_state",
+        "s7_export_program_structure", "s7_cpu_state", "s7_export_texts",
         "cfc_list_charts", "cfc_read_charts", "cfc_export_charts",
         "opc_status", "opc_browse", "opc_read",
+        "wincc_status", "wincc_list_pictures", "wincc_read_picture",
+        "ph_read",
     };
 
     public async Task<JToken> InvokeAsync(string op, JObject? args)
@@ -96,8 +101,29 @@ public sealed class Pcs7Operations : IDisposable
                 "Enable read-write mode on the PCS 7 machine to allow it.");
 
         if (UploadOperations.Contains(op)) MaterializeUploads(a);
+        if (!WatchInfoBoxes(op))
+        {
+            object plain = await Dispatch(op, a);
+            return plain as JToken ?? JToken.FromObject(plain, Serializer);
+        }
+        using var notices = new Pcs7Core.Simatic.InfoBoxWatcher();
         object result = await Dispatch(op, a);
-        return result as JToken ?? JToken.FromObject(result, Serializer);
+        notices.Dispose();
+        return WithNotices(result as JToken ?? JToken.FromObject(result, Serializer), notices.Acknowledged, notices.Runaway);
+    }
+
+    /// <summary>
+    /// Operations whose SIMATIC components may show a pure notice box (one OK button): an InfoBoxWatcher acknowledges
+    /// it so the call does not hang. Not for the GUI-driven tools (ph_*, os_compile, wincc_*), which read their boxes.
+    /// </summary>
+    private static bool WatchInfoBoxes(string op) => op.StartsWith("s7_") || op.StartsWith("cfc_");
+
+    private static JToken WithNotices(JToken token, List<Dictionary<string, object?>>? notices, bool runaway)
+    {
+        if (notices == null || notices.Count == 0 || token is not JObject o) return token;
+        o["acknowledgedNotices"] = JToken.FromObject(notices);
+            if (runaway) o["warning"] = "SIMATIC showed the same notice over and over (a loop that never ends, e.g. data of a newer CFC version): the operation was cancelled and its result is incomplete.";
+        return o;
     }
 
     private Task<object> S7(Func<object> f) => _s7.RunAsync(f);
@@ -116,6 +142,7 @@ public sealed class Pcs7Operations : IDisposable
         "s7_export_station" => await S7(() => _s7.ExportStation(a.Str("project"), a.Str("station"))),
         "s7_export_program_structure" => await S7(() => _s7.ExportProgramStructure(a.Str("project"), a.Str("program"))),
         "s7_cpu_state" => await S7(() => _s7.CpuState(a.Str("project"), a.Str("program"))),
+        "s7_export_texts" => await S7(() => _s7.ExportTexts(a.Str("project"), a.OptStr("filter"), a.Int("limit", 200), a.Int("language", 9), a.Int("subLanguage", 1))),
 
         // ---- CFC database, read
         "cfc_list_charts" => await _cfc.ListCharts(a.Str("project"), a.OptStr("filter")),
@@ -141,6 +168,9 @@ public sealed class Pcs7Operations : IDisposable
         "s7_import_station" => await S7(() => _s7.ImportStation(a.Str("project"), a.Str("filePath"))),
         "s7_set_object_properties" => await S7(() => _s7.SetItemProperties(a.Str("project"), a.Str("program"), a.Str("kind"), a.Str("name"), a.OptStr("comment"), a.OptStr("author"), a.OptStr("family"))),
         "s7_save" => await S7(() => _s7.Save()),
+        "cfc_apply_changes" => throw new NotSupportedException("cfc_apply_changes is implemented by the PCS 7 V8 agent (Pcs7AgentXp) only so far: the CFC write API has not been verified on this CFC version."),
+        "wincc_status" or "wincc_list_pictures" or "wincc_read_picture" or "wincc_apply_changes" => throw new NotSupportedException("WinCC picture tools are implemented by the PCS 7 V8 agent (Pcs7AgentXp) only so far."),
+        "ph_read" or "ph_apply_changes" or "ph_update_block_icons" or "ph_check_consistency" or "os_compile" => throw new NotSupportedException("Plant hierarchy and OS compile tools are implemented by the PCS 7 V8 agent (Pcs7AgentXp) only so far: they drive SIMATIC Manager in the interactive session."),
         "opc_write" => await _opc.WriteAsync(a.OptStr("endpoint"), a.Str("nodeId"), a.Str("value")),
 
         _ => throw new ArgumentException($"Unknown operation '{op}'"),

@@ -95,4 +95,18 @@ public sealed class S7ReadTools(IPcs7Backend pcs7)
         [Description("Project name or path")] string project,
         [Description("Program name or LogPath")] string program)
         => RunAsync(() => pcs7.InvokeAsync("s7_cpu_state", Args(new { project, program })));
+
+    [McpServerTool(Name = "s7_export_texts", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false),
+     Description("Reads the message texts (and other display texts) of the CFC block instances and block types through the " +
+                 "multilingual text export (Options > Manage Multilingual Text > Export, done through the command interface). " +
+                 "The project is only read. Result: per instance (chart\\block) the set of texts it uses; a text changed on one " +
+                 "instance only appears there. The export does not say which message (MsgEvID/SIG) or column (Event, Info text, " +
+                 "Origin) a text belongs to. Placeholders like $$BlockComment$$, $$AREA$$, $$AKZ$$ are kept.")]
+    public Task<string> ExportTexts(
+        [Description("Project name or path")] string project,
+        [Description("Optional filter: text in chart\\block, block type name or text")] string? filter = null,
+        [Description("Max instances to return (default 200)")] int limit = 200,
+        [Description("Language (Windows primary language id): 9 = English (default), 7 = German, 16 = Italian")] int language = 9,
+        [Description("Sublanguage id (default 1)")] int subLanguage = 1)
+        => RunAsync(() => pcs7.InvokeAsync("s7_export_texts", Args(new { project, filter, limit, language, subLanguage })));
 }

@@ -47,7 +47,7 @@ public sealed class S7WriteTools(IPcs7Backend pcs7)
     }
 
     [McpServerTool(Name = "s7_compile_charts", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false),
-     Description("Compiles all CFC/SFC charts of a program (chart folder compile, generates the program blocks). Returns the log. Does not download to the PLC.")]
+     Description("Compiles all CFC/SFC charts of a program (chart folder compile, generates the program blocks). Returns the result and the CFC protocols written by this compile: compileLog (GS7PROT.OUT, with error and warning counts) and moduleDriverLog (S7MODLOG.OUT); current=false means the file was not rewritten by this run. Does not download to the PLC.")]
     public Task<string> CompileCharts(
         [Description("Project name or path")] string project,
         [Description("Program name or LogPath")] string program,

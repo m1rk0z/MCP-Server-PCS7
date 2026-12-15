@@ -356,6 +356,31 @@ public sealed class SimaticSession
         return FileResult(file);
     }
 
+    /// <summary>
+    /// Multilingual text export (IS7Project3.S7LSTExport, the command-interface form of "Options > Manage
+    /// Multilingual Text > Export"): display texts with their locations, CSV, into a work folder. The project is
+    /// only read. Returns the texts of S7UserTexts.csv (message texts of block instances and types) grouped by user.
+    /// </summary>
+    public object ExportTexts(string project, string? filter, int limit, int language, int subLanguage)
+    {
+        var p = FindProject(project);
+        var dir = Path.Combine(Path.Combine(_options.WorkDir, Sanitize(Str(p, "Name") ?? "project")), "texts");
+        Directory.CreateDirectory(dir);
+        foreach (var old in Directory.GetFiles(dir)) File.Delete(old);
+        // Path, Format (1 = xls, 2 = csv), source language/sublanguage, target language/sublanguage (same: the
+        // command interface needs one), TextType (1 = titles and comments, 2 = display texts), WithLocation, Overwrite.
+        Call(p, "S7LSTExport", dir, 2, language, subLanguage, language, subLanguage, 2, 1, 1);
+        var file = Path.Combine(dir, "S7UserTexts.csv");
+        var log = Path.Combine(dir, "export.txt");
+        if (!File.Exists(file))
+            return new { file, error = "The export did not produce S7UserTexts.csv: check the language (default 9/1 = English US).",
+                         log = File.Exists(log) ? ReadText(log) : null };
+        var summary = S7TextExport.Summarize(Encoding.GetEncoding(1252).GetString(File.ReadAllBytes(file)), filter,
+                                             limit <= 0 ? 200 : limit);
+        summary["file"] = file;
+        return summary;
+    }
+
     public object BlockSource(string project, string program, IReadOnlyList<string> blocks, bool includeUsedBlocks)
     {
         var p = FindProject(project);
@@ -557,7 +582,24 @@ public sealed class SimaticSession
         var src = FindItem(RequireContainer(pr, "sources"), source);
         var plan = CompileSourcePlan(p, pr, src, overwrite, keepSafe);
         if (plan["refusal"] is string refusal) throw new InvalidOperationException(refusal);
-        var result = WithVerbLog(() => Call(src, "Compile"));
+        // The language editor asks before overwriting an existing block, even in unattended mode: answer Yes only for
+        // the blocks of the plan (overwrite=true), Cancel for any other, then close the editor the compile opened.
+        var allowed = new List<string?>();
+        foreach (Dictionary<string, object?> d in (List<Dictionary<string, object?>>)plan["declares"]!)
+            if ((bool)d["exists"]!) { allowed.Add(d["block"] as string); allowed.Add(d["symbol"] as string); }
+        Dictionary<string, object?> result;
+        using (var watcher = new CompileDialogWatcher(allowed))
+        {
+            result = WithVerbLog(() => Call(src, "Compile"));
+            watcher.Dispose();
+            result["dialogs"] = watcher.Answers;
+            result["editorsClosed"] = watcher.CloseEditorsStartedSince();
+            if (watcher.AnyCancelled)
+            {
+                result["success"] = false;
+                result["error"] = "The editor asked to overwrite a block that is not in the compile plan: answered Cancel, see 'dialogs'.";
+            }
+        }
         result["declares"] = plan["declares"];
         result["replaced"] = plan["replaces"];
         result["created"] = plan["creates"];
@@ -566,8 +608,53 @@ public sealed class SimaticSession
 
     public object CompileCharts(string project, string program)
     {
-        var charts = RequireContainer(FindProgram(FindProject(project), program), "charts");
-        return WithVerbLog(() => Call(charts, "Compile", 1));
+        var proj = FindProject(project);
+        var charts = RequireContainer(FindProgram(proj, program), "charts");
+        var started = DateTime.Now.AddSeconds(-5);
+        var verb = WithVerbLog(() => Call(charts, "Compile", 1));
+        // The command interface writes no verb log for charts: the CFC code generator keeps its own protocols in
+        // <project>\ES_LOC\<n>\GEN (GS7PROT.OUT = compile, S7MODLOG.OUT = module drivers), records with binary headers.
+        var lp = Str(proj, "LogPath") ?? "";
+        var dir = Directory.Exists(lp) ? lp : (Path.GetDirectoryName(lp) ?? "");
+        return new { result = verb, compileLog = CfcProtocol(dir, "GS7PROT.OUT", started), moduleDriverLog = CfcProtocol(dir, "S7MODLOG.OUT", started) };
+    }
+
+    /// <summary>Text lines of the newest CFC protocol file written since <paramref name="since"/> (errors/warnings counted).</summary>
+    private static object? CfcProtocol(string projectDir, string fileName, DateTime since)
+    {
+        try
+        {
+            var esLoc = Path.Combine(projectDir, "ES_LOC");
+            if (!Directory.Exists(esLoc)) return null;
+            FileInfo? best = null;
+            foreach (var d in Directory.GetDirectories(esLoc))
+            {
+                var f = new FileInfo(Path.Combine(Path.Combine(d, "GEN"), fileName));
+                if (f.Exists && (best is null || f.LastWriteTime > best.LastWriteTime)) best = f;
+            }
+            if (best is null) return null;
+            var bytes = File.ReadAllBytes(best.FullName);
+            var lines = new List<string>();
+            var sb = new StringBuilder();
+            foreach (var b in bytes)
+            {
+                if (b >= 0x20 && b != 0x7F || b == 0x09) sb.Append(b == 0x09 ? ' ' : (char)b);
+                else { var t = sb.ToString().Trim(); if (t.Length >= 6) lines.Add(t); sb.Length = 0; }
+            }
+            var last = sb.ToString().Trim(); if (last.Length >= 6) lines.Add(last);
+            int errors = -1, warnings = -1;
+            foreach (var l in lines)
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(l, @"(\d+) error\(s\)(?: and|,) (\d+) warning\(s\)");
+                if (m.Success) { errors = int.Parse(m.Groups[1].Value); warnings = int.Parse(m.Groups[2].Value); }
+            }
+            return new
+            {
+                file = best.FullName, written = best.LastWriteTime.ToString("s"),
+                current = best.LastWriteTime >= since, errors, warnings, lines,
+            };
+        }
+        catch (Exception ex) { return new { error = ex.Message }; }
     }
 
     public object CompileStation(string project, string station, bool consistencyCheckOnly)
