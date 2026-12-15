@@ -26,6 +26,13 @@ public sealed class InfoBoxWatcher : IDisposable
     private volatile bool _stop;
     private readonly List<Dictionary<string, object?>> _pressed = new List<Dictionary<string, object?>>();
     private readonly Dictionary<IntPtr, bool> _seen = new Dictionary<IntPtr, bool>();
+    private readonly Dictionary<string, int> _repeats = new Dictionary<string, int>();
+    private const int MaxRepeats = 100;
+    private volatile bool _runaway;
+    private bool _cancelReported;
+
+    /// <summary>True when the same notice came back more than 100 times: the progress dialog was cancelled.</summary>
+    public bool Runaway => _runaway;
 
     public InfoBoxWatcher()
     {
@@ -34,7 +41,18 @@ public sealed class InfoBoxWatcher : IDisposable
     }
 
     /// <summary>The notices acknowledged while the operation ran (title, text, button).</summary>
-    public List<Dictionary<string, object?>> Acknowledged { get { lock (_pressed) return new List<Dictionary<string, object?>>(_pressed); } }
+    public List<Dictionary<string, object?>> Acknowledged
+    {
+        get
+        {
+            lock (_pressed)
+            {
+                var list = new List<Dictionary<string, object?>>();
+                foreach (var e in _pressed) { var c = new Dictionary<string, object?>(e); c.Remove("key"); list.Add(c); }
+                return list;
+            }
+        }
+    }
 
     private void Run()
     {
@@ -54,7 +72,7 @@ public sealed class InfoBoxWatcher : IDisposable
 
         var buttons = new List<IntPtr>();
         var texts = new List<string>();
-        bool hasInput = false, messageText = false;
+        bool hasInput = false, messageText = false, progress = false;
         EnumChildWindows(hwnd, (child, _) =>
         {
             var cls = ClassOf(child);
@@ -71,21 +89,43 @@ public sealed class InfoBoxWatcher : IDisposable
                 if (t.Trim().Length > 0) texts.Add(t.Trim());
                 if (GetDlgCtrlID(child) == 0xFFFF && t.Trim().Length > 0) messageText = true;   // MessageBox text control
             }
-            else if (cls.StartsWith("msctls_progress")) hasInput = true;   // progress dialog: its button is Cancel
+            else if (cls.StartsWith("msctls_progress")) { hasInput = true; progress = true; }   // progress dialog: its button is Cancel
             else if (cls == "Edit" || cls == "ComboBox" || cls == "ListBox" || cls.StartsWith("SysListView") || cls.StartsWith("SysTreeView")) hasInput = true;
             return true;
         }, IntPtr.Zero);
+        // A notice that keeps coming back (one per object of a long loop that never ends): cancel the progress dialog.
+        if (_runaway && progress && buttons.Count == 1)
+        {
+            // the button is disabled while a notice is open: keep trying (not marked as seen), report once
+            PostMessage(buttons[0], BmClick, IntPtr.Zero, IntPtr.Zero);
+            if (_cancelReported) return true;
+            _cancelReported = true;
+            lock (_pressed) _pressed.Add(new Dictionary<string, object?> { ["title"] = WindowText(hwnd), ["text"] = "progress dialog cancelled: the same notice came back more than " + MaxRepeats + " times", ["pressed"] = ControlText(buttons[0]).Replace("&", "") });
+            return true;
+        }
         // a standard MessageBox (text control id 0xFFFF) with one push button and nothing else to choose
         if (buttons.Count != 1 || hasInput || !messageText) return true;
 
         _seen[hwnd] = true;
         PostMessage(buttons[0], BmClick, IntPtr.Zero, IntPtr.Zero);
+        var key = string.Join(" ", texts.ToArray());
+        int n;
+        _repeats.TryGetValue(key, out n);
+        _repeats[key] = ++n;
+        if (n > 1)
+        {
+            if (n > MaxRepeats) _runaway = true;
+            lock (_pressed) foreach (var e in _pressed) if ((string?)e["key"] == key) { e["count"] = n; break; }
+            return true;   // already reported: only counted
+        }
         lock (_pressed)
             _pressed.Add(new Dictionary<string, object?>
             {
                 ["title"] = WindowText(hwnd),
                 ["text"] = string.Join(" ", texts.ToArray()).Replace("\r", " ").Replace("\n", " "),
                 ["pressed"] = ControlText(buttons[0]).Replace("&", ""),
+                ["count"] = 1,
+                ["key"] = key,
             });
         return true;
     }

@@ -109,7 +109,7 @@ public sealed class Pcs7Operations : IDisposable
         using var notices = new Pcs7Core.Simatic.InfoBoxWatcher();
         object result = await Dispatch(op, a);
         notices.Dispose();
-        return WithNotices(result as JToken ?? JToken.FromObject(result, Serializer), notices.Acknowledged);
+        return WithNotices(result as JToken ?? JToken.FromObject(result, Serializer), notices.Acknowledged, notices.Runaway);
     }
 
     /// <summary>
@@ -118,10 +118,11 @@ public sealed class Pcs7Operations : IDisposable
     /// </summary>
     private static bool WatchInfoBoxes(string op) => op.StartsWith("s7_") || op.StartsWith("cfc_");
 
-    private static JToken WithNotices(JToken token, List<Dictionary<string, object?>>? notices)
+    private static JToken WithNotices(JToken token, List<Dictionary<string, object?>>? notices, bool runaway)
     {
         if (notices == null || notices.Count == 0 || token is not JObject o) return token;
         o["acknowledgedNotices"] = JToken.FromObject(notices);
+            if (runaway) o["warning"] = "SIMATIC showed the same notice over and over (a loop that never ends, e.g. data of a newer CFC version): the operation was cancelled and its result is incomplete.";
         return o;
     }
 
