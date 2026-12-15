@@ -36,7 +36,7 @@ Percorsi dei pin nella forma `chart\blocco.pin`; i membri di struttura con il pu
 | `connect` | `from` (uscita), `to` (ingresso) | anche tra chart diversi |
 | `disconnect` | `to` (ingresso), `from` facoltativo | senza `from` usa la sorgente attuale |
 | `setComment` | `path` (pin) oppure `chart`+`block` oppure solo `chart`, `comment` | commento max 80 caratteri |
-| `createBlock` | `chart`, `name` (max 16), `type`, `x`+`y` oppure `near`(+`dx`,`dy`) oppure niente, `comment`, `visible`, `avoidOverlap` | il tipo deve essere già nella cartella chart; il blocco va in coda alla sequenza del chart (es. OB35); senza x/y trova da solo un posto libero |
+| `createBlock` | `chart`, `name` (max 16), `type`, `x`+`y` oppure `near`(+`dx`,`dy`) oppure niente, `comment`, `visible`, `archive` (`default`/`none`), `avoidOverlap` | il tipo deve essere già nella cartella chart; il blocco va in coda alla sequenza del chart (es. OB35); senza x/y trova da solo un posto libero |
 | `deleteBlock` | `chart`, `block` | cancella il blocco e i suoi collegamenti |
 | `setVisible` | `chart`, `block`, `pins` (`'all'`, `'connected'` o elenco), `visible` | |
 | `setPosition` | `chart`, `block`, `x`+`y` oppure `near` oppure niente (posto libero) | x/y espliciti restano dove sono e danno un avviso se in conflitto |
@@ -82,7 +82,11 @@ conflitto. Dopo modifiche di visibilità o su chart esistenti: `checkLayout` e, 
 - L'archiviazione si imposta sul pin (`archive`): per i pin strutturati APL il tool la mette sul membro `.Value`
   (variabile d'archivio `blocco.pin#Value`), l'unico che la compilazione OS considera. Le variabili d'archivio si creano
   alla compilazione OS con l'opzione "Variabili d'archivio".
-- Un blocco creato con `createBlock` **non** eredita l'archiviazione di default del tipo: impostarla esplicitamente.
+- `cfc_BlockCreate` non copia l'archiviazione di default del tipo: `createBlock` la copia dalle altre istanze dello
+  stesso tipo (per ogni membro vale la maggioranza; `archive: "none"` per non farlo). Verificato: un PIDConL nuovo
+  riceve alla compilazione OS le stesse 9 variabili d'archivio delle istanze fatte nell'editor. Se nel progetto non c'è
+  un'altra istanza del tipo non viene archiviato nulla: il risultato lo dice in `archiving.source`.
+- `getAttributes` elenca in `archived` i membri archiviati (`SP.Value`, ...).
 - `os_compile` usa le impostazioni del wizard: sulla sandbox era "OS intera con cancellazione totale". Sul progetto
   d'impianto chiedere prima all'utente l'ambito (solo modifiche).
 - Sequenza: `cfc_apply_changes` (commit) → `s7_compile_charts` → `os_compile` → controllo del log (TRANSFER.LOG nel
@@ -113,6 +117,11 @@ Esempio `((A AND B>=2) OR C) AND (D<5)`:
 ## Limiti noti (PCS 7 V8.0)
 
 - Chart di primo livello: non creabili via API (vanno fatti in SIMATIC Manager).
-- Unità, sigla e testi 0/1 dei pin (`S7_unit`, `S7_shortcut`, `S7_string_0/1`): non ancora verificati, il tool li rifiuta.
+- Unità, sigla e testi 0/1 dei pin (`S7_unit`, `S7_shortcut`, `S7_string_0/1`): sui blocchi APL sono in sola lettura
+  (grigi nella Vista oggetti di processo); l'unità mostrata viene dai parametri `PV_Unit`/`MV_Unit` (codice APL, es.
+  1001 = °C), da cambiare con `setValue`. Il tool li rifiuta; sui tipi non APL non sono ancora verificati.
+- Testi dei messaggi per istanza (Event, Origin, Info text...): non sono nel database CFC ma nel server dei messaggi;
+  il tool non li scrive. Si cambiano nella scheda Messaggi della Vista oggetti di processo o con
+  "Strumenti > Gestisci testi multilingue" (esporta/importa).
 - Larghezza dei blocchi tarata sull'impostazione standard dell'editor (blocchi normali, non larghi).
 - Tipi di blocco nuovi nella cartella chart: si importano una volta dall'editor CFC.

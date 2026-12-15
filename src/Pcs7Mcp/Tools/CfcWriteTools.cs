@@ -21,14 +21,14 @@ public sealed class CfcWriteTools(IPcs7Backend pcs7)
         "{op:'setValue', path, value} sets an input/parameter value; " +
         "{op:'connect', from:'chart\\block.out', to:'chart\\block.in'} interconnects two pins (also across charts); " +
         "{op:'disconnect', to:'chart\\block.in'} removes the interconnection on an input; " +
-        "{op:'createBlock', chart, name, type, x?, y? | near?:'Block', dx?, dy?, visible?:'default'|'all'|'none'|[pins], avoidOverlap?, comment?} inserts a block instance of a block type already in the program " +
+        "{op:'createBlock', chart, name, type, x?, y? | near?:'Block', dx?, dy?, visible?:'default'|'all'|'none'|[pins], archive?:'default'|'none', avoidOverlap?, comment?} inserts a block instance of a block type already in the program (archiving copied from the other instances of the type unless archive:'none') " +
         "(without x/y it is placed automatically in a free spot; a block on a sheet border or too close to another one is drawn by the CFC editor WITHOUT I/Os, the result warns about it); " +
         "{op:'deleteBlock', chart, block} deletes a block with its interconnections; " +
         "{op:'setPosition', chart, block, x?, y? | near?} moves a block; {op:'getPositions', chart}; {op:'checkLayout', chart, fix?:false} lists (fix:true moves) blocks the editor shows without I/Os; " +
         "{op:'setVisible', chart, block, pins:[..]|'all'|'connected', visible} shows/hides pins; " +
         "{op:'setBlockAttributes', chart, block, operatorControl?, createBlockIcon?, blockIcon?:'1', readBack?} block OS attributes (S7_m_c = WinCC tags, block icon); " +
         "{op:'setPinAttributes', chart, block, pin, archive:'none'|'shortterm'|'longterm'} pin archiving (archive tags at OS compile); " +
-        "{op:'getAttributes', chart, block, all?} reads them; " +
+        "{op:'getAttributes', chart, block, all?} reads them (archived structure members included); " +
         "{op:'createChart', name, parent} creates a chart inside a chart (top-level charts: SIMATIC Manager); " +
         "{op:'addInterfacePin', chart, name, dir:'IN'|'OUT'|'IN_OUT', type, value?, comment?} adds a chart I/O; " +
         "{op:'setComment', path|chart+block, comment} sets a pin, block or chart comment; " +
