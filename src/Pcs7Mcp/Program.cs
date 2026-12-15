@@ -47,6 +47,7 @@ if (options.AccessMode == AccessMode.ReadWrite)
 {
     mcp.WithTools<S7WriteTools>()
        .WithTools<CfcWriteTools>()
+       .WithTools<WinccWriteTools>()
        .WithTools<PhWriteTools>()
        .WithTools<OpcUaWriteTools>();
 }

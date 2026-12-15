@@ -30,7 +30,12 @@ public sealed class WinccTools(IPcs7Backend pcs7)
         [Description("Only these object names (optional)")] string[]? objects = null,
         [Description("Return all property values of each object")] bool allProperties = false)
         => RunAsync(() => pcs7.InvokeAsync("wincc_read_picture", Args(new { picture, objects, allProperties })));
+}
 
+/// <summary>Changes to WinCC pictures (read-write mode only).</summary>
+[McpServerToolType]
+public sealed class WinccWriteTools(IPcs7Backend pcs7)
+{
     private const string ChangesHelp =
         "Array of changes, executed in order and grouped by picture; a picture is saved only if all its changes succeed. Operations: " +
         "{op:'createPicture', picture, width?, height?}; " +
