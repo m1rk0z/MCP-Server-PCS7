@@ -101,8 +101,28 @@ public sealed class Pcs7Operations : IDisposable
                 "Enable read-write mode on the PCS 7 machine to allow it.");
 
         if (UploadOperations.Contains(op)) MaterializeUploads(a);
+        if (!WatchInfoBoxes(op))
+        {
+            object plain = await Dispatch(op, a);
+            return plain as JToken ?? JToken.FromObject(plain, Serializer);
+        }
+        using var notices = new Pcs7Core.Simatic.InfoBoxWatcher();
         object result = await Dispatch(op, a);
-        return result as JToken ?? JToken.FromObject(result, Serializer);
+        notices.Dispose();
+        return WithNotices(result as JToken ?? JToken.FromObject(result, Serializer), notices.Acknowledged);
+    }
+
+    /// <summary>
+    /// Operations whose SIMATIC components may show a pure notice box (one OK button): an InfoBoxWatcher acknowledges
+    /// it so the call does not hang. Not for the GUI-driven tools (ph_*, os_compile, wincc_*), which read their boxes.
+    /// </summary>
+    private static bool WatchInfoBoxes(string op) => op.StartsWith("s7_") || op.StartsWith("cfc_");
+
+    private static JToken WithNotices(JToken token, List<Dictionary<string, object?>>? notices)
+    {
+        if (notices == null || notices.Count == 0 || token is not JObject o) return token;
+        o["acknowledgedNotices"] = JToken.FromObject(notices);
+        return o;
     }
 
     private Task<object> S7(Func<object> f) => _s7.RunAsync(f);
