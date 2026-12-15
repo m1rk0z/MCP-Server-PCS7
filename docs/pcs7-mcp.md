@@ -97,7 +97,7 @@ per disassemblaggio su CFC V10.0 SP1). Dettagli in [cfc-db-api.md](cfc-db-api.md
 |---|---|
 | `s7_import_source` | Importa file .awl/.scl nella cartella Sorgenti (`overwrite`, `keepSafe`) |
 | `s7_compile_source` | Compila una sorgente: crea i blocchi dichiarati; quelli esistenti solo con `overwrite=true` (`keepSafe`) |
-| `s7_compile_charts` | Compila tutti i chart CFC/SFC del programma |
+| `s7_compile_charts` | Compila tutti i chart CFC/SFC del programma; restituisce i protocolli CFC della compilazione (`GS7PROT.OUT` con conteggio errori/avvisi, `S7MODLOG.OUT` del driver dei moduli) |
 | `s7_compile_station` | Controllo consistenza o compilazione HW |
 | `s7_import_symbols` | Importa simboli (insert / overwrite-name / overwrite-operand), con confronto per i file `.sdf` (`keepSafe`) |
 | `s7_import_station` | Importa stazione da .cfg |

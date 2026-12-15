@@ -591,8 +591,53 @@ public sealed class SimaticSession
 
     public object CompileCharts(string project, string program)
     {
-        var charts = RequireContainer(FindProgram(FindProject(project), program), "charts");
-        return WithVerbLog(() => Call(charts, "Compile", 1));
+        var proj = FindProject(project);
+        var charts = RequireContainer(FindProgram(proj, program), "charts");
+        var started = DateTime.Now.AddSeconds(-5);
+        var verb = WithVerbLog(() => Call(charts, "Compile", 1));
+        // The command interface writes no verb log for charts: the CFC code generator keeps its own protocols in
+        // <project>\ES_LOC\<n>\GEN (GS7PROT.OUT = compile, S7MODLOG.OUT = module drivers), records with binary headers.
+        var lp = Str(proj, "LogPath") ?? "";
+        var dir = Directory.Exists(lp) ? lp : (Path.GetDirectoryName(lp) ?? "");
+        return new { result = verb, compileLog = CfcProtocol(dir, "GS7PROT.OUT", started), moduleDriverLog = CfcProtocol(dir, "S7MODLOG.OUT", started) };
+    }
+
+    /// <summary>Text lines of the newest CFC protocol file written since <paramref name="since"/> (errors/warnings counted).</summary>
+    private static object? CfcProtocol(string projectDir, string fileName, DateTime since)
+    {
+        try
+        {
+            var esLoc = Path.Combine(projectDir, "ES_LOC");
+            if (!Directory.Exists(esLoc)) return null;
+            FileInfo? best = null;
+            foreach (var d in Directory.GetDirectories(esLoc))
+            {
+                var f = new FileInfo(Path.Combine(Path.Combine(d, "GEN"), fileName));
+                if (f.Exists && (best is null || f.LastWriteTime > best.LastWriteTime)) best = f;
+            }
+            if (best is null) return null;
+            var bytes = File.ReadAllBytes(best.FullName);
+            var lines = new List<string>();
+            var sb = new StringBuilder();
+            foreach (var b in bytes)
+            {
+                if (b >= 0x20 && b != 0x7F || b == 0x09) sb.Append(b == 0x09 ? ' ' : (char)b);
+                else { var t = sb.ToString().Trim(); if (t.Length >= 6) lines.Add(t); sb.Length = 0; }
+            }
+            var last = sb.ToString().Trim(); if (last.Length >= 6) lines.Add(last);
+            int errors = -1, warnings = -1;
+            foreach (var l in lines)
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(l, @"(\d+) error\(s\)(?: and|,) (\d+) warning\(s\)");
+                if (m.Success) { errors = int.Parse(m.Groups[1].Value); warnings = int.Parse(m.Groups[2].Value); }
+            }
+            return new
+            {
+                file = best.FullName, written = best.LastWriteTime.ToString("s"),
+                current = best.LastWriteTime >= since, errors, warnings, lines,
+            };
+        }
+        catch (Exception ex) { return new { error = ex.Message }; }
     }
 
     public object CompileStation(string project, string station, bool consistencyCheckOnly)
