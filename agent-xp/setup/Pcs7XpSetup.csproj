@@ -7,7 +7,7 @@
     <PlatformTarget>x86</PlatformTarget>
     <AssemblyName>Pcs7XpSetup</AssemblyName>
     <RootNamespace>Pcs7XpSetup</RootNamespace>
-    <Version>1.5.1</Version>
+    <Version>1.6.0</Version>
     <Product>PCS7 MCP per Windows XP</Product>
     <NoWarn>$(NoWarn);CS0436;CS1685;CS8632</NoWarn>
     <EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems>

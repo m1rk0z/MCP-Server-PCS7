@@ -34,10 +34,10 @@ public class ToolTests
     private static (MethodInfo Method, McpServerToolAttribute Attr) Tool(string name) => Tools().Single(t => t.Attr.Name == name);
 
     [Fact]
-    public void All_39_tools_are_declared_once()
+    public void All_40_tools_are_declared_once()
     {
         var names = Tools().Select(t => t.Attr.Name).ToList();
-        Assert.Equal(39, names.Count);
+        Assert.Equal(40, names.Count);
         Assert.Equal(names.Count, names.Distinct().Count());
     }
 

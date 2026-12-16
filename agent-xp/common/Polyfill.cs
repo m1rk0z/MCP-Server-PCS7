@@ -3,12 +3,14 @@
 using System.Collections;
 using System.Collections.Generic;
 
+// NET20: the full set; the CFC reader is also built for net48 (PCS 7 V9/V10 agent), where only Fx, Set and
+// IsExternalInit are needed.
 namespace System.Runtime.CompilerServices
 {
+    internal static class IsExternalInit { }
+#if NET20
     [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method)]
     internal sealed class ExtensionAttribute : Attribute { }
-
-    internal static class IsExternalInit { }
 
     [AttributeUsage(AttributeTargets.All)]
     public sealed class TupleElementNamesAttribute : Attribute
@@ -16,10 +18,12 @@ namespace System.Runtime.CompilerServices
         public TupleElementNamesAttribute(string[] transformNames) { TransformNames = transformNames; }
         public System.Collections.Generic.IList<string> TransformNames { get; }
     }
+#endif
 }
 
 namespace System
 {
+#if NET20
     public delegate void Action();
     public delegate void Action<T1, T2>(T1 a, T2 b);
     public delegate TResult Func<TResult>();
@@ -43,6 +47,7 @@ namespace System
         public T1 Item1; public T2 Item2; public T3 Item3; public T4 Item4;
         public ValueTuple(T1 item1, T2 item2, T3 item3, T4 item4) { Item1 = item1; Item2 = item2; Item3 = item3; Item4 = item4; }
     }
+#endif
 
     internal static class Fx
     {
@@ -70,6 +75,7 @@ namespace System
     }
 }
 
+#if NET20
 namespace System.Linq
 {
     internal static class Enumerable
@@ -121,6 +127,7 @@ namespace System.Linq
         public static int Count<T>(this IEnumerable<T> s) { int n = 0; foreach (var _ in s) n++; return n; }
     }
 }
+#endif
 
 namespace Pcs7Xp
 {

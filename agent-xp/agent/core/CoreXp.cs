@@ -205,6 +205,18 @@ namespace Pcs7Core.Cfc
             return Inline(file);
         }
 
+        /// <summary>SFC charts: sequences, steps, transitions, actions and conditions (all SFCs if no chart is named).</summary>
+        public object ReadSfc(string project, string[] charts)
+        {
+            var loc = _s7.Run(() => _s7.CfcLocation(project));
+            var name = charts.Length == 1 ? SimaticSession.SanitizeFileName(charts[0]) : charts.Length > 1 ? $"{charts.Length}_charts" : "all";
+            var file = Path.Combine(loc.ExportDir, $"sfc_{name}.json");
+            var args = new List<string> { "sfc", "--project-dir", loc.ProjectDir, "--out", file };
+            if (charts.Length > 0) { args.Add("--charts"); args.Add(Fx.Join(",", charts)); }
+            RunReader(args);
+            return Inline(file);
+        }
+
         public object ExportCharts(string project, string? filter, bool changedOnly)
         {
             var loc = _s7.Run(() => _s7.CfcLocation(project));
@@ -500,7 +512,7 @@ namespace Pcs7Core.Operations
             "s7_list_projects", "s7_project_structure", "s7_list_objects", "s7_object_details", "s7_read_block_code",
             "s7_export_source", "s7_export_symbols", "s7_station_hardware", "s7_export_station",
             "s7_export_program_structure", "s7_cpu_state", "s7_export_texts",
-            "cfc_list_charts", "cfc_read_charts", "cfc_export_charts",
+            "cfc_list_charts", "cfc_read_charts", "cfc_export_charts", "sfc_read_charts",
             "opc_status", "opc_browse", "opc_read",
             "wincc_status", "wincc_list_pictures", "wincc_read_picture",
             "ph_read",
@@ -600,6 +612,7 @@ namespace Pcs7Core.Operations
 
             "cfc_list_charts" => _cfc.ListCharts(a.Str("project"), a.OptStr("filter")),
             "cfc_read_charts" => _cfc.ReadCharts(a.Str("project"), a.StrArray("charts"), a.Bool("changedOnly", true)),
+            "sfc_read_charts" => _cfc.ReadSfc(a.Str("project"), a.StrArray("charts")),
             "cfc_export_charts" => _cfc.ExportCharts(a.Str("project"), a.OptStr("filter"), a.Bool("changedOnly", true)),
 
             "opc_status" or "opc_browse" or "opc_read" or "opc_write" =>

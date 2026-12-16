@@ -89,7 +89,20 @@ namespace Pcs7CfcReader
             return list;
         }
 
-        /// <summary>Language-element children (actions, statements, operands, condition parts) of an object (sfc_LEleGetV7_1).</summary>
+        private static bool useV83 = !CfcDb.IsV8;
+
+        /// <summary>sfc_LEleGetV7_1 (CFC V8) or sfc_LEleGetV8_3 (V9 and later), whichever the DLL exports.</summary>
+        private ulong LEleGet(int mode, ulong parent, int* kind, byte* p, ulong* cursor)
+        {
+            if (useV83)
+            {
+                try { return sfc_LEleGetV8_3(mode, 0, parent, 0, kind, p, cursor, 0, s); }
+                catch (EntryPointNotFoundException) { useV83 = false; }
+            }
+            return sfc_LEleGetV7_1(mode, 0, parent, 0, kind, p, cursor, 0, s);
+        }
+
+        /// <summary>Language-element children (actions, statements, operands, condition parts) of an object (sfc_LEleGetV7_1 / V8_3).</summary>
         public List<Item> LEle(ulong parent)
         {
             var list = new List<Item>();
@@ -98,7 +111,7 @@ namespace Pcs7CfcReader
             {
                 var buf = new byte[LEleOut];
                 int kind = -1; ulong rc;
-                fixed (byte* p = buf) rc = sfc_LEleGetV7_1(mode, 0, parent, 0, &kind, p, &cursor, 0, s);
+                fixed (byte* p = buf) rc = LEleGet(mode, parent, &kind, p, &cursor);
                 var e = ErrId(rc);
                 var id = BitConverter.ToUInt64(buf, 0);
                 if (e == ItNone || id == 0) break;
@@ -147,11 +160,11 @@ namespace Pcs7CfcReader
                     list.Add(new Elem
                     {
                         Kind = it.Kind, Id = it.Id, Container = container, Sequence = seq, Index = i,
-                        Name = Str(b, 0x10, 0x11), Comment = Str(b, 0x21, 0x51), Number = BitConverter.ToUInt16(b, 0x72),
+                        Name = NameOf(it), Comment = CommentOf(it), Number = BitConverter.ToUInt16(b, 0x72),
                         StepKind = it.Kind == 0 ? BitConverter.ToInt32(b, 0x74) : -1,
                     });
                 }
-                else if (it.Kind >= 2 && it.Kind <= 6) WalkInto(it.Id, seq, list, depth + 1);
+                else if (it.Kind >= 2 && it.Kind <= 7) WalkInto(it.Id, seq, list, depth + 1);   // branches, lanes, loops, jumps
             }
         }
 
@@ -200,11 +213,19 @@ namespace Pcs7CfcReader
                             var target = BitConverter.ToUInt64(b, 0x08);
                             e["target"] = Hex(target);
                             e["targetClass"] = BitConverter.ToInt32(b, 0x10);
-                            if (BitConverter.ToInt32(b, 0x10) == 0)
+                            if (!CfcDb.IsV8)
+                            {
+                                // CFC V9: the target name is read from the step (the topology record layout is verified on V8 only)
+                                try { e["targetName"] = Str(StepAttr(target), 0x08, 0x11); } catch { }
+                            }
+                            else if (BitConverter.ToInt32(b, 0x10) == 0)
                             {
                                 e["targetName"] = Str(b, 0x14, 0x11);
                                 e["targetNumber"] = BitConverter.ToUInt16(b, 0x26);
                             }
+                            // a jump inserted with sfc_TopoEleInsert holds lanes (the step before it and the jumping transition)
+                            var inner = TopoJson(it.Id, depth + 1);
+                            if (inner.Count > 0) e["items"] = inner;
                             break;
                         default:
                             if (it.Kind >= 2 && it.Kind <= 6) e["items"] = TopoJson(it.Id, depth + 1);
@@ -217,11 +238,20 @@ namespace Pcs7CfcReader
             return arr;
         }
 
+        /// <summary>
+        /// Name and comment of a step / transition. CFC V8: in the topology record (+0x10 / +0x21). V9 and later: read from
+        /// the attributes (+0x08 / +0x19), as the 1.2.0 fork did on CFC V9.0 SP7.
+        /// </summary>
+        private string NameOf(Item it) => CfcDb.IsV8 ? Str(it.Buf, 0x10, 0x11) : Str(AttrOf(it), 0x08, 0x11);
+        private string CommentOf(Item it) => CfcDb.IsV8 ? Str(it.Buf, 0x21, 0x51) : Str(AttrOf(it), 0x19, 0x51);
+        private byte[] AttrOf(Item it) => it.Kind == 0 ? StepAttr(it.Id) : TransAttr(it.Id);
+
         private void StepJson(JObject e, ulong id, byte[] topo)
         {
             e["number"] = BitConverter.ToUInt16(topo, 0x72);
-            e["name"] = Str(topo, 0x10, 0x11);
-            var cm = Str(topo, 0x21, 0x51); if (cm != null) e["comment"] = cm;
+            var it = new Item { Id = id, Buf = topo, Kind = TypeOf(id) == 0x1D ? 0 : 1 };
+            e["name"] = NameOf(it);
+            var cm = CommentOf(it); if (cm != null) e["comment"] = cm;
             var k = BitConverter.ToInt32(topo, 0x74);
             e["kind"] = k == 0 ? "START" : k == 1 ? "END" : k == 2 ? "normal" : k.ToString();
             var a = StepAttr(id);
@@ -241,8 +271,9 @@ namespace Pcs7CfcReader
         private void TransJson(JObject e, ulong id, byte[] topo)
         {
             e["number"] = BitConverter.ToUInt16(topo, 0x72);
-            e["name"] = Str(topo, 0x10, 0x11);
-            var cm = Str(topo, 0x21, 0x51); if (cm != null) e["comment"] = cm;
+            var it = new Item { Id = id, Buf = topo, Kind = TypeOf(id) == 0x1D ? 0 : 1 };
+            e["name"] = NameOf(it);
+            var cm = CommentOf(it); if (cm != null) e["comment"] = cm;
             var a = TransAttr(id);
             e["hasCondition"] = BitConverter.ToInt32(a, 0x00);
             e["raw6C"] = BitConverter.ToInt32(a, 0x6C);

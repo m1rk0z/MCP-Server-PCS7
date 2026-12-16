@@ -85,7 +85,7 @@ public sealed class Pcs7Operations : IDisposable
         "s7_list_projects", "s7_project_structure", "s7_list_objects", "s7_object_details", "s7_read_block_code",
         "s7_export_source", "s7_export_symbols", "s7_station_hardware", "s7_export_station",
         "s7_export_program_structure", "s7_cpu_state", "s7_export_texts",
-        "cfc_list_charts", "cfc_read_charts", "cfc_export_charts",
+        "cfc_list_charts", "cfc_read_charts", "cfc_export_charts", "sfc_read_charts",
         "opc_status", "opc_browse", "opc_read",
         "wincc_status", "wincc_list_pictures", "wincc_read_picture",
         "ph_read",
@@ -161,6 +161,7 @@ public sealed class Pcs7Operations : IDisposable
         "cfc_list_charts" => await _cfc.ListCharts(a.Str("project"), a.OptStr("filter")),
         "cfc_read_charts" => await _cfc.ReadCharts(a.Str("project"), a.StrArray("charts"), a.Bool("changedOnly", true)),
         "cfc_export_charts" => await _cfc.ExportCharts(a.Str("project"), a.OptStr("filter"), a.Bool("changedOnly", true)),
+        "sfc_read_charts" => await _cfc.ReadSfc(a.Str("project"), a.StrArray("charts")),
 
         // ---- OPC UA runtime, read
         "opc_status" => await _opc.StatusAsync(a.OptStr("endpoint")),
@@ -182,7 +183,7 @@ public sealed class Pcs7Operations : IDisposable
         "s7_set_object_properties" => await S7(() => _s7.SetItemProperties(a.Str("project"), a.Str("program"), a.Str("kind"), a.Str("name"), a.OptStr("comment"), a.OptStr("author"), a.OptStr("family"))),
         "s7_import_texts" => await S7(() => ImportTexts(a)),
         "s7_save" => await S7(() => _s7.Save()),
-        "cfc_apply_changes" => throw new NotSupportedException("cfc_apply_changes is implemented by the PCS 7 V8 agent (Pcs7AgentXp) only so far: the CFC write API has not been verified on this CFC version."),
+        "cfc_apply_changes" => await _cfc.ApplyChanges(a.Str("project"), a.Raw("changes") as JArray, a.Bool("confirm"), a.OptStr("database")),
         "wincc_status" or "wincc_list_pictures" or "wincc_read_picture" or "wincc_apply_changes" => throw new NotSupportedException("WinCC picture tools are implemented by the PCS 7 V8 agent (Pcs7AgentXp) only so far."),
         "ph_read" or "ph_apply_changes" or "ph_update_block_icons" or "ph_check_consistency" or "os_compile" => throw new NotSupportedException("Plant hierarchy and OS compile tools are implemented by the PCS 7 V8 agent (Pcs7AgentXp) only so far: they drive SIMATIC Manager in the interactive session."),
         "opc_write" => await _opc.WriteAsync(a.OptStr("endpoint"), a.Str("nodeId"), a.Str("value")),

@@ -37,6 +37,16 @@ namespace Pcs7CfcReader
 
         // Interconnections
         [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern ulong cfc_ParaConnectSet(ulong para1, ulong para2, byte* spec, int* outFlag, ulong* outGlobalVar, ushort session);
+        // pin <-> symbol of the symbol table: spec +4 kind 2, +0x14 symbol name; delete with p2 = the global variable (pin record +0x430)
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern ulong iea_ParaConnectSet(ulong para1, ulong para2, byte* spec, byte* outInfo, ushort session);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern ulong iea_ParaConnectDelete(ulong para1, ulong para2, byte* spec, ushort session);
+
+        // block rename (name buffer >= 0x11, max 16 characters) and I/O count of extensible blocks (info +4 = WORD count)
+        // CFC V9 paths (verified on V9.0 SP7 by the 1.2.0 fork): value as text, object comment
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern ulong gl_ParaValueSet2(ulong para, byte* value, ushort session);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern ulong gl_ObjectCommentSet(ulong obj, byte* comment, ushort session);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern ulong cfc_BlockRename(ulong block, byte* name, ushort session);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern ulong cfc_ParasGenChange(ulong block, byte* info, ushort session);
         [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern ulong cfc_ParaConnectDelete(ulong para1, ulong para2, byte* spec, ushort session);
 
         // Comments

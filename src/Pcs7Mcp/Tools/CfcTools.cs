@@ -1,3 +1,4 @@
+using System;
 using System.ComponentModel;
 using ModelContextProtocol.Server;
 using Pcs7Mcp.Backend;
@@ -34,4 +35,11 @@ public sealed class CfcTools(IPcs7Backend pcs7)
         [Description("Optional text filter on chart name")] string? filter = null,
         [Description("Only pins with a changed value or a connection (default true)")] bool changedOnly = true)
         => RunAsync(() => pcs7.InvokeAsync("cfc_export_charts", Args(new { project, filter, changedOnly })));
+
+    [McpServerTool(Name = "sfc_read_charts", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false),
+     Description("Reads SFC charts: sequences (RUN, ABORT, STOP...), their topology in order (steps, transitions, alternative/simultaneous branches, loops, jumps) with names, numbers and comments, step actions (init/processing/termination assignments) and transition conditions as text. Without chart names, every SFC of the project.")]
+    public Task<string> ReadSfc(
+        [Description("Project name or path")] string project,
+        [Description("SFC chart names; empty = all SFC charts")] string[]? charts = null)
+        => RunAsync(() => pcs7.InvokeAsync("sfc_read_charts", Args(new { project, charts = charts ?? Array.Empty<string>() })));
 }

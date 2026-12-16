@@ -1,4 +1,6 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- CFC/SFC reader and writer for PCS 7 V9/V10 (.NET Framework 4.8). The sources are those of the PCS 7 V8 reader
+       (agent-xp/cfcreader, .NET 2.0): one implementation, which selects the CFC version at run time (CfcDb.Major). -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net48</TargetFramework>
@@ -7,8 +9,13 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>Pcs7CfcReader</AssemblyName>
     <RootNamespace>Pcs7CfcReader</RootNamespace>
+    <NoWarn>$(NoWarn);CS0436;CS1685;CS8632</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <Compile Include="..\..\agent-xp\cfcreader\*.cs" LinkBase="cfcreader" />
+    <Compile Include="..\..\agent-xp\common\Polyfill.cs" Link="Polyfill.cs" />
   </ItemGroup>
 </Project>

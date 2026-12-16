@@ -24,6 +24,9 @@ public sealed class CfcWriteTools(IPcs7Backend pcs7)
         "{op:'createBlock', chart, name, type, x?, y? | near?:'Block', dx?, dy?, visible?:'default'|'all'|'none'|[pins], archive?:'default'|'none', avoidOverlap?, comment?} inserts a block instance of a block type already in the program (archiving copied from the other instances of the type unless archive:'none') " +
         "(without x/y it is placed automatically in a free spot; a block on a sheet border or too close to another one is drawn by the CFC editor WITHOUT I/Os, the result warns about it); " +
         "{op:'deleteBlock', chart, block} deletes a block with its interconnections; " +
+        "{op:'renameBlock', chart, block, name} renames a block (max 16 chars; interconnections follow, the OS tag names change: compile the OS); " +
+        "{op:'connectSymbol', path, symbol} connects a pin to a symbol of the symbol table, {op:'disconnectSymbol', path, symbol?} removes it; " +
+        "{op:'setInputCount', chart, block, count} number of I/Os of an extensible block (AND, OR...; also createBlock inputs:n); " +
         "{op:'setPosition', chart, block, x?, y? | near?} moves a block; {op:'getPositions', chart}; {op:'checkLayout', chart, fix?:false} lists (fix:true moves) blocks the editor shows without I/Os; " +
         "{op:'setVisible', chart, block, pins:[..]|'all'|'connected', visible} shows/hides pins; " +
         "{op:'setBlockAttributes', chart, block, operatorControl?, createBlockIcon?, blockIcon?:'1', readBack?} block OS attributes (S7_m_c = WinCC tags, block icon); " +
@@ -32,7 +35,12 @@ public sealed class CfcWriteTools(IPcs7Backend pcs7)
         "{op:'createChart', name, parent} creates a chart inside a chart (top-level charts: SIMATIC Manager); " +
         "{op:'addInterfacePin', chart, name, dir:'IN'|'OUT'|'IN_OUT', type, value?, comment?} adds a chart I/O; " +
         "{op:'setComment', path|chart+block, comment} sets a pin, block or chart comment; " +
-        "SFC operations start with 'sfc', plant hierarchy operations with 'hier' (see the tool result 'supported').";
+        "SFC (steps/transitions by name or number): {op:'sfcInsertStep', chart, after:step, name?, transitionName?}; " +
+        "{op:'sfcInsertBranch', chart, after:step, transitions:[one per lane], step?} alternative branch then the joining step; " +
+        "{op:'sfcInsertJump', chart, after:transition, target:step, step?, jumpTransition?, nextTransition?}; " +
+        "{op:'sfcSetStep'|'sfcSetTransition', chart, step|transition, name?, comment?}; {op:'sfcAddAssignment', chart, step, action:'init'|'process'|'term', left, right}; " +
+        "{op:'sfcSetCondition', chart, transition, operator:'AND'|'OR', terms:[{left, cmp?, right?}]}; {op:'sfcClearCondition', chart, transition}. " +
+        "On CFC V9/V10 the operations verified there are available (values, connect, symbols, createBlock, renameBlock, block comment, setInputCount, SFC); the others are refused with an explanation.";
 
     [McpServerTool(Name = "cfc_apply_changes", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false),
      Description("Modifies CFC/SFC charts of a PCS 7 project directly in the CFC database: pin values, interconnections, new blocks, new charts, chart I/Os, comments, SFC, plant hierarchy. " +

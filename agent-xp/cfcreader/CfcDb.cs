@@ -33,6 +33,34 @@ namespace Pcs7CfcReader
         [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] private static extern ulong iea_ConnectedParaPathGetV6_1(int mode, ulong para, ulong* other, byte* outPath, ushort session);
 
         private static readonly Encoding Ansi = Encoding.Default;
+        private static int major = -1;
+
+        /// <summary>
+        /// Major version of s7jdbmox.dll (8 = CFC V8.x, 9 = V9.x, 10 = V10...). The process runs in S7BIN (Program.Main),
+        /// so the DLL is found there. Some records and functions differ between V8 and V9 (see IsV8 uses).
+        /// </summary>
+        public static int Major
+        {
+            get
+            {
+                if (major >= 0) return major;
+                // test switch: PCS7_CFC_MAJOR forces the code paths of another CFC version
+                if (int.TryParse(Environment.GetEnvironmentVariable("PCS7_CFC_MAJOR"), out var forced) && forced > 0) return major = forced;
+                try
+                {
+                    var path = System.IO.Path.Combine(Environment.CurrentDirectory, Dll);
+                    major = System.IO.File.Exists(path) ? System.Diagnostics.FileVersionInfo.GetVersionInfo(path).FileMajorPart : 0;
+                }
+                catch { major = 0; }
+                // the file version is "800.100..." on V8.0 SP1, "900.700..." on V9.0 SP7: the major part is x100
+                if (major >= 100) major /= 100;
+                return major;
+            }
+        }
+
+        /// <summary>CFC V8.x (the version this reader was verified on most); false on V9 and later.</summary>
+        public static bool IsV8 => Major > 0 && Major < 9;
+
         private readonly ushort session;
         private bool open;
 
@@ -174,7 +202,7 @@ namespace Pcs7CfcReader
                         Direction = buf[0x234] == 1 ? "IN" : buf[0x234] == 2 ? "OUT" : buf[0x234] == 3 ? "IN_OUT" : buf[0x234].ToString(),
                         IsStructure = buf[0x000] == 0,
                         IsMember = buf[0x23C] == 0,
-                        Visible = BitConverter.ToInt32(buf, 0x24C) != 0,   // S7_visible (V8.0; +0x240 is S7_m_c)
+                        Visible = IsV8 ? BitConverter.ToInt32(buf, 0x24C) != 0 : buf[0x240] != 0,   // S7_visible: +0x24C on V8.0 (+0x240 is S7_m_c there), +0x240 on V9/V10
                         Changed = (flags & 0x02) != 0,
                         Connected = (flags & 0x04) != 0,
                         Value = Str(buf, 0x130, 0x190),
@@ -182,6 +210,7 @@ namespace Pcs7CfcReader
                         TagSymbol = Str(buf, 0x444, 0x32),
                         TagAddress = Str(buf, 0x476, 0x32),
                         TagComment = Str(buf, 0x4A8, 0x80),
+                        TagGlobalVar = BitConverter.ToUInt64(buf, 0x430),
                         Source = Str(buf, 0x5D0, 0x310),
                     };
                     if (!par.IsStructure && string.IsNullOrEmpty(par.Value))
@@ -241,6 +270,11 @@ namespace Pcs7CfcReader
         {
             if (IsError(rc)) throw new CfcDbException(function, rc, null);
         }
+
+        internal static void Check(string function, ulong rc, string hint)
+        {
+            if (IsError(rc)) throw new CfcDbException(function, rc, hint);
+        }
     }
 
     internal sealed class CfcDbException : Exception
@@ -262,6 +296,7 @@ namespace Pcs7CfcReader
         public ulong Id;
         public string Name, Direction, Value, Comment, TagSymbol, TagAddress, TagComment, Source;
         public int TypeCode;
+        public ulong TagGlobalVar;          // global variable (symbol) the pin is connected to, 0 if none
         public bool IsStructure, IsMember, Visible, Changed, Connected;
         public List<string> Sinks;
     }
