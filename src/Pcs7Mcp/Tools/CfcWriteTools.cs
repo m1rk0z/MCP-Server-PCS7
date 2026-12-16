@@ -40,7 +40,7 @@ public sealed class CfcWriteTools(IPcs7Backend pcs7)
         "{op:'sfcInsertJump', chart, after:transition, target:step, step?, jumpTransition?, nextTransition?}; " +
         "{op:'sfcSetStep'|'sfcSetTransition', chart, step|transition, name?, comment?}; {op:'sfcAddAssignment', chart, step, action:'init'|'process'|'term', left, right}; " +
         "{op:'sfcSetCondition', chart, transition, operator:'AND'|'OR', terms:[{left, cmp?, right?}]}; {op:'sfcClearCondition', chart, transition}. " +
-        "On CFC V9/V10 the operations verified there are available (values, connect, symbols, createBlock, renameBlock, block comment, setInputCount, SFC); the others are refused with an explanation.";
+        "On CFC V9/V10 a subset is available: values, connect, symbols, createBlock, renameBlock, block comment, setInputCount (calls verified on CFC V9.0 SP7) and the SFC operations (not yet verified on V9: preview first, check in the editor); the others are refused with an explanation.";
 
     [McpServerTool(Name = "cfc_apply_changes", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false),
      Description("Modifies CFC/SFC charts of a PCS 7 project directly in the CFC database: pin values, interconnections, new blocks, new charts, chart I/Os, comments, SFC, plant hierarchy. " +

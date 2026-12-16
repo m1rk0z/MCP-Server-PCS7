@@ -58,8 +58,8 @@ namespace Pcs7CfcReader
             }
         }
 
-        /// <summary>CFC V8.x (the version this reader was verified on most); false on V9 and later.</summary>
-        public static bool IsV8 => Major > 0 && Major < 9;
+        /// <summary>CFC V8.x (the paths verified on V8.0 SP1); false on V9 and later. An unknown version (0) takes the V8 paths.</summary>
+        public static bool IsV8 => Major < 9;
 
         private readonly ushort session;
         private bool open;

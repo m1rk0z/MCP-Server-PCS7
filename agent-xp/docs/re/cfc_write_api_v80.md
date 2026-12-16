@@ -1293,4 +1293,7 @@ the iea_ParasGetV6_0 record. VERIFIED V8.0 SP1 (connect, delete, connect again, 
 The reader selects the paths with the major file version of s7jdbmox.dll (800.x -> 8, 900.x -> 9). The variable
 PCS7_CFC_MAJOR forces another version for tests: with 9 on the V8.0 SP1 DLL the SFC read gave the same result as the
 V8 paths, and the V9 write paths (value, interconnection, symbol, new block, rename, comment, I/O count, SFC step)
-passed a preview; the operations not covered on V9 are refused with an explanation.
+passed a preview; the operations not covered on V9 are refused with an explanation. This tests the branching only,
+not the V9 records. The SFC operations on V9 also call sfc_SequencesGet, sfc_VarPathCheck and gl_BlockTypeGet, which
+the fork did not use. The CFC read path is unchanged for V10 (the previous V10 reader treated any non-zero code as
+the end of an iterator; the shared reader checks the low 24 bits, which V10 sets on the last element as well).
