@@ -64,7 +64,7 @@ namespace Pcs7CfcReader
             // spec +8: CFC V8.0 SP1 takes 1 for an input reading a symbol (2 and 0 refused); V9.0 SP7 accepts iea_ParaConnectSet with 0
             var tried = new List<string>();
             string used = null;
-            foreach (var attempt in new[] { "cfc:1", "cfc:2", "iea:1", "iea:0" })
+            foreach (var attempt in (CfcDb.IsV8 ? new[] { "cfc:1", "cfc:2", "iea:1", "iea:0" } : new[] { "iea:0", "iea:1", "cfc:1", "cfc:2" }))
             {
                 var spec = new byte[0x400];
                 BitConverter.GetBytes(SymbolConnectKind).CopyTo(spec, 4);

@@ -23,9 +23,11 @@ namespace Pcs7CfcReader
         public CfcWriter(CfcDb db, ulong project) { this.db = db; this.project = project; }
 
         /// <summary>
-        /// Operations available on CFC V9 and later. They use calls verified on CFC V9.0 SP7 by the 1.2.0 fork (values,
-        /// interconnections, symbols, new blocks, I/O count, rename, block comment, SFC topology, names, actions,
-        /// conditions). The others are verified on CFC V8.0 SP1 only and are refused on V9 until checked there.
+        /// Operations available on CFC V9 and later. Values, interconnections, symbols, new blocks, I/O count, rename and
+        /// block comment use the calls a 1.2.0 fork verified on CFC V9.0 SP7. The SFC operations use the V8.0 SP1
+        /// implementation with the V9 differences known from the fork (attributes layout, sfc_LEleGetV8_3), but also
+        /// sfc_SequencesGet, sfc_VarPathCheck and gl_BlockTypeGet, which the fork did not use: not verified on V9.
+        /// Every operation runs in the preview first. The others are verified on V8.0 SP1 only and are refused on V9.
         /// </summary>
         private static readonly string[] V9Ops =
         {

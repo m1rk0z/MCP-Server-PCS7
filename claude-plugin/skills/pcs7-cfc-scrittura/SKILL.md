@@ -129,9 +129,10 @@ Esempio `((A AND B>=2) OR C) AND (D<5)`:
 - **PCS 7 V9/V10 (agente Pcs7Agent o server locale):** `setValue`, `connect`, `createBlock` (posizione scelta da CFC),
   commento del blocco, `renameBlock`, `connectSymbol`, `disconnectSymbol`, `setInputCount`, `sfcInsertStep`,
   `sfcInsertBranch`, `sfcInsertJump`, `sfcSetStep`/`sfcSetTransition` (nome e commento), `sfcAddAssignment`,
-  `sfcSetCondition`. Usano le chiamate verificate su CFC V9.0 SP7; le altre operazioni vengono rifiutate con la
-  spiegazione. Su V9/V10 non sono ancora state provate su un progetto: prima volta solo anteprima e controllo
-  nell'editor dopo il commit.
+  `sfcSetCondition`. Le operazioni CFC usano le chiamate verificate su CFC V9.0 SP7 da un'altra versione del
+  server; quelle SFC usano anche funzioni non provate su V9. Le altre operazioni vengono rifiutate con la
+  spiegazione. **Nessuna è ancora stata provata da noi su un CFC V9/V10 vero**: la prima volta solo anteprima,
+  e dopo il commit controllo nell'editor.
 
 ## Limiti noti (PCS 7 V8.0)
 
