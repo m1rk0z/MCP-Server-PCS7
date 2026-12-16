@@ -22,6 +22,7 @@ namespace Pcs7CfcReader
             var value = reset ? "" : ((string)c["value"] ?? throw new ArgumentException("'value' is required (or reset:true)"));
             if (pin.Direction == "OUT") throw new ArgumentException(r + " is an output: only inputs and in/outs take a value");
             var oldValue = db.ParaValue(pin.Id) ?? pin.Value;
+            if (!CfcDb.IsV8) return SetValueV9(r, pin, value, reset, oldValue);
 
             var buf = Buffer(value, 0x101);
             ulong rc;
@@ -49,6 +50,24 @@ namespace Pcs7CfcReader
             if (dst.Direction == "OUT") throw new ArgumentException("'to' must be an input: " + to);
             var kind = (int?)c["kind"] ?? 1;
             var before = dst.Source;
+            if (!CfcDb.IsV8)
+            {
+                // CFC V9: iea_ParaConnectSet(source, sink, kind 1), as verified on V9.0 SP7 by the 1.2.0 fork
+                if (!string.IsNullOrEmpty(before)) throw new ArgumentException(to + " is already interconnected (" + before + "): disconnect it first");
+                var spec9 = new byte[0x400];
+                BitConverter.GetBytes(1).CopyTo(spec9, 4);
+                var info = new byte[0x100];
+                ulong rc9, rc9b = 0;
+                fixed (byte* s = spec9) fixed (byte* o = info) rc9 = iea_ParaConnectSet(src.Id, dst.Id, s, o, db.Session);
+                if (CfcDb.IsError(rc9))
+                    fixed (byte* s = spec9) fixed (byte* o = info) rc9b = iea_ParaConnectSet(dst.Id, src.Id, s, o, db.Session);
+                if (CfcDb.IsError(rc9) && CfcDb.IsError(rc9b))
+                    throw new CfcDbException("iea_ParaConnectSet (" + from + " -> " + to + ")", rc9, "reverse order also failed (0x" + rc9b.ToString("X16") + ")");
+                ForgetPins(Block(to.Chart, to.Block).Id);
+                var now = Pin(to.Chart, to.Block, to.Pin).Source;
+                if (string.IsNullOrEmpty(now)) throw new InvalidOperationException("interconnection not stored on " + to);
+                return new JObject { ["from"] = from.ToString(), ["to"] = to.ToString(), ["source"] = now };
+            }
 
             // Static RE: para1 = sink (input), para2 = source (output) - the reverse order is tried if rejected.
             var rc = ConnectRaw(dst.Id, src.Id, kind);
@@ -128,6 +147,18 @@ namespace Pcs7CfcReader
                 return new JObject { ["path"] = r.ToString(), ["old"] = pin.Comment, ["new"] = comment };
             }
             var chart = Req(c, "chart");
+            if (c["block"] != null && !CfcDb.IsV8)
+            {
+                // CFC V9: gl_ObjectCommentSet (buffer padded to 0x101, max 80 characters), verified on V9.0 SP7 by the 1.2.0 fork
+                var b9 = Block(chart, (string)c["block"]);
+                var cb9 = Buffer(comment, 0x141);
+                if (Ansi.GetBytes(comment).Length > 80) throw new ArgumentException("block comment longer than 80 characters");
+                fixed (byte* p = cb9) CfcDb.Check("gl_ObjectCommentSet", gl_ObjectCommentSet(b9.Id, p, db.Session));
+                ForgetBlocks(chart);
+                return new JObject { ["block"] = chart + "\\" + b9.Name, ["old"] = b9.Comment, ["new"] = Block(chart, b9.Name).Comment };
+            }
+            if (c["path"] == null && c["block"] == null && !CfcDb.IsV8)
+                throw new NotSupportedException("chart and pin comments are verified on CFC V8.0 SP1 only; on this CFC version only block comments");
             if (c["block"] != null)
             {
                 var b = Block(chart, (string)c["block"]);
@@ -155,6 +186,7 @@ namespace Pcs7CfcReader
             var cpu = CpuOf(chartId);
             var typeId = BlockTypeId(cpu, type);
 
+            if (!CfcDb.IsV8) return CreateBlockV9(c, chart, name, type, chartId, typeId);
             var spec = new byte[BlockCreateSpecSize];
             Put(spec, 0x0C, name, 0x10);
             var place = Placement(chart, c);
@@ -179,6 +211,7 @@ namespace Pcs7CfcReader
                 var cb = Buffer((string)c["comment"], 0x51);
                 fixed (byte* p = cb) CfcDb.Check("cfc_BlockCommSet", cfc_BlockCommSet(newBlock, p, db.Session));
             }
+            if (c["inputs"] != null) SetIoCount(newBlock, (int)c["inputs"], chart + "\\" + created);
             ForgetBlocks(chart);
             var visibility = DefaultVisibility(chart, created, type, c["visible"]);
             var archiving = DefaultArchiving(chart, created, type, c["archive"]);
@@ -224,6 +257,48 @@ namespace Pcs7CfcReader
                 }
             }
             return list;
+        }
+
+        /// <summary>
+        /// CFC V9: cfc_BlockCreate with the name only (no position, visibility or archiving changes: those calls are
+        /// verified on V8.0 SP1 only), as the 1.2.0 fork did on V9.0 SP7. The CFC editor places the block.
+        /// </summary>
+        private JToken CreateBlockV9(JObject c, string chart, string name, string type, ulong chartId, ulong typeId)
+        {
+            if (db.Objects(chartId).Any(o => string.Equals(o.Name, name, StringComparison.OrdinalIgnoreCase)))
+                throw new ArgumentException("a block named '" + name + "' already exists in " + chart);
+            var spec = new byte[BlockCreateSpecSize + 0x10];
+            Put(spec, 0x0C, name, 0x10);
+            ulong task = 0, position = 0, pred = 0, newBlock = 0;
+            var info = new byte[0x40];
+            fixed (byte* s = spec) fixed (byte* inf = info)
+                CfcDb.Check("cfc_BlockCreate (" + chart + "\\" + name + " : " + type + ")",
+                    cfc_BlockCreate(chartId, typeId, s, &task, &position, &pred, &newBlock, inf, db.Session));
+            if (newBlock == 0) throw new InvalidOperationException("cfc_BlockCreate returned no block id");
+            var created = Text(spec, 0x0C, 0x11);
+            if (c["inputs"] != null) SetIoCount(newBlock, (int)c["inputs"], chart + "\\" + created);
+            if (!string.IsNullOrEmpty((string)c["comment"])) SetComment(new JObject { ["chart"] = chart, ["block"] = created, ["comment"] = (string)c["comment"] });
+            ForgetBlocks(chart);
+            return new JObject
+            {
+                ["block"] = chart + "\\" + created, ["type"] = type, ["id"] = newBlock.ToString("X"),
+                ["runSequence"] = new JObject { ["task"] = Text(info, 0x04, 0x17), ["predecessor"] = Text(info, 0x1B, 0x17) },
+                ["note"] = "CFC V9: placed by CFC; x/y, visibility and archiving options are applied on CFC V8 only.",
+            };
+        }
+
+        /// <summary>CFC V9: gl_ParaValueSet2 with the same text format as gl_ParaValueGet2, read back.</summary>
+        private JToken SetValueV9(PinRef r, CfcParameter pin, string value, bool reset, string oldValue)
+        {
+            if (reset) throw new NotSupportedException("reset to the type default is verified on CFC V8.0 SP1 only");
+            if (pin.IsStructure) throw new ArgumentException(r + " is a structure: write its members");
+            if (!string.IsNullOrEmpty(pin.Source)) throw new ArgumentException(r + " is interconnected (" + pin.Source + ")");
+            if (!string.IsNullOrEmpty(pin.TagSymbol) || !string.IsNullOrEmpty(pin.TagAddress)) throw new ArgumentException(r + " is connected to " + (pin.TagSymbol ?? pin.TagAddress));
+            var buf = Buffer(value, 0x101);
+            fixed (byte* p = buf) CfcDb.Check("gl_ParaValueSet2 (" + r + " = '" + value + "')", gl_ParaValueSet2(pin.Id, p, db.Session));
+            ForgetPins(Block(r.Chart, r.Block).Id);
+            var now = db.ParaValue(pin.Id);
+            return new JObject { ["path"] = r.ToString(), ["old"] = oldValue, ["new"] = now };
         }
 
         // ------------------------------------------------------------------ charts

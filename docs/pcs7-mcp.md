@@ -72,6 +72,7 @@ L'elenco progetti è in cache per 10 minuti.
 | `opc_status` / `opc_browse` / `opc_read` | Stato server, navigazione e lettura variabili di processo |
 | `cfc_list_charts` | Chart CFC dal database CFC: nome, commento, numero e tipi di blocchi (filtro sul nome) |
 | `cfc_read_charts` | Contenuto completo dei chart indicati: istanze (nome, tipo, FB/FC, commento), pin con direzione, tipo, valore, flag `changed`, collegamenti `from`/`to` (`chart\blocco.pin`) e `tag` (simbolo/indirizzo) |
+| `sfc_read_charts` | Chart SFC (tutti o quelli indicati): sequenze, topologia in ordine (passi, transizioni, diramazioni alternative e simultanee, cicli, salti con il loro contenuto), azioni dei passi e condizioni delle transizioni in testo |
 | `cfc_export_charts` | Stesso contenuto per tutti i chart (o filtrati) in un file JSON in `export\<progetto>\cfc\`; restituisce solo il riepilogo |
 | `wincc_status` / `wincc_list_pictures` / `wincc_read_picture` | Progetto OS aperto in WinCC Explorer, elenco pagine `.pdl`, oggetti di una pagina con dinamiche (variabili, cicli, script). Solo agente PCS 7 V8 |
 | `ph_read` | Gerarchia tecnologica: cartelle, chart e pagine assegnati, oggetti non assegnati (`includeUnassigned`). Solo agente PCS 7 V8, con SIMATIC Manager aperto sul progetto |
@@ -113,7 +114,7 @@ progetto vero: il server le passa `confirm` così com'è.
 
 | Tool | Cosa fa |
 |---|---|
-| `cfc_apply_changes` | Modifiche ai chart CFC/SFC direttamente nel database CFC, in una sola transazione: valori, collegamenti, blocchi nuovi (con posizione automatica e archiviazione copiata dalle altre istanze del tipo), cancellazione di blocchi, posizioni, pin visibili, attributi OS (S7_m_c, icona, archiviazione), chart nel chart, I/O di chart, commenti, SFC. L'anteprima esegue tutto e annulla la transazione |
+| `cfc_apply_changes` | Modifiche ai chart CFC/SFC direttamente nel database CFC, in una sola transazione: valori, collegamenti, blocchi nuovi (con posizione automatica e archiviazione copiata dalle altre istanze del tipo), cancellazione di blocchi, posizioni, pin visibili, attributi OS (S7_m_c, icona, archiviazione), chart nel chart, I/O di chart, commenti, rinomina dei blocchi, collegamenti a simboli, numero di ingressi, SFC (passi, diramazioni alternative, salti, nomi, azioni, condizioni). L'anteprima esegue tutto e annulla la transazione. Su CFC V9/V10 sono disponibili le operazioni verificate su V9 (le altre sono rifiutate con la spiegazione) |
 | `wincc_apply_changes` | Pagine WinCC via Graphics Designer: pagine e oggetti nuovi, proprietà, collegamenti alle variabili, posizioni, copia di oggetti (icone di blocco). L'anteprima applica e chiude senza salvare. Nessuna cancellazione |
 | `ph_apply_changes` | Gerarchia tecnologica: crea e rinomina cartelle, sposta chart e pagine (comandi di SIMATIC Manager, senza annullamento) |
 | `ph_update_block_icons` | "Crea/aggiorna icone di blocco" su una cartella della gerarchia |

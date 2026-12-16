@@ -1,13 +1,14 @@
 ---
 name: pcs7-cfc-scrittura
-description: Modifica di chart CFC e SFC di un progetto PCS 7 tramite il server MCP pcs7 (cfc_apply_changes) - valori dei parametri, collegamenti tra pin, nuovi blocchi, pin visibili, pin dell'interfaccia del chart, commenti, chart annidati, passi/transizioni/azioni/condizioni SFC. Usala quando l'utente chiede di impostare un valore, collegare o scollegare un pin, aggiungere un blocco o un passo SFC, o preparare in blocco le modifiche di una commessa.
+description: Modifica di chart CFC e SFC di un progetto PCS 7 tramite il server MCP pcs7 (cfc_apply_changes) - valori dei parametri, collegamenti tra pin e a simboli, nuovi blocchi, rinomina, numero di ingressi, pin visibili, pin dell'interfaccia del chart, commenti, chart annidati, passi/transizioni/diramazioni/salti/azioni/condizioni SFC. Usala quando l'utente chiede di impostare un valore, collegare o scollegare un pin, aggiungere un blocco o un passo SFC, o preparare in blocco le modifiche di una commessa.
 ---
 
 # Scrittura di chart CFC e SFC
 
 `cfc_apply_changes` scrive direttamente nel database CFC del progetto, con la stessa API usata
 dall'editor. Tutte le modifiche di una chiamata vanno in **una sola transazione**: o passano tutte o
-nessuna. Oggi l'operazione è disponibile sull'agente per PCS 7 V8 (Pcs7AgentXp).
+nessuna. Funziona con l'agente per PCS 7 V8 (Pcs7AgentXp, tutte le operazioni) e con l'agente/il server per
+PCS 7 V9/V10 (le operazioni verificate su CFC V9: vedi "Versioni" sotto).
 
 ## Regole
 
@@ -38,6 +39,10 @@ Percorsi dei pin nella forma `chart\blocco.pin`; i membri di struttura con il pu
 | `setComment` | `path` (pin) oppure `chart`+`block` oppure solo `chart`, `comment` | commento max 80 caratteri |
 | `createBlock` | `chart`, `name` (max 16), `type`, `x`+`y` oppure `near`(+`dx`,`dy`) oppure niente, `comment`, `visible`, `archive` (`default`/`none`), `avoidOverlap` | il tipo deve essere già nella cartella chart; il blocco va in coda alla sequenza del chart (es. OB35); senza x/y trova da solo un posto libero |
 | `deleteBlock` | `chart`, `block` | cancella il blocco e i suoi collegamenti |
+| `renameBlock` | `chart`, `block`, `name` (max 16) | i collegamenti restano; cambiano i nomi delle variabili OS del blocco: compilare anche l'OS |
+| `connectSymbol` | `path`, `symbol` | collega il pin a un simbolo della tabella simboli; un'uscita non può scrivere un simbolo già scritto da un'altra |
+| `disconnectSymbol` | `path`, `symbol` facoltativo | toglie il collegamento al simbolo (se `symbol` è dato deve coincidere) |
+| `setInputCount` | `chart`, `block`, `count` | numero di ingressi di un blocco espandibile (AND, OR, ADD...); anche `createBlock` con `inputs` |
 | `setVisible` | `chart`, `block`, `pins` (`'all'`, `'connected'` o elenco), `visible` | |
 | `setPosition` | `chart`, `block`, `x`+`y` oppure `near` oppure niente (posto libero) | x/y espliciti restano dove sono e danno un avviso se in conflitto |
 | `getPositions` | `chart` | sola lettura |
@@ -47,7 +52,9 @@ Percorsi dei pin nella forma `chart\blocco.pin`; i membri di struttura con il pu
 | `getAttributes` | `chart`, `block`, `all` | attributi OS del blocco e dei pin |
 | `addInterfacePin` | `chart`, `name`, `dir` IN/OUT/IN_OUT, `type` BOOL/INT/REAL/..., `value` | |
 | `createChart` | `name` (max 22), `parent` (chart esistente), `comment`, `sfc` | solo chart **annidati**: i chart di primo livello si creano in SIMATIC Manager |
-| `sfcInsertStep` | `chart`, `after` (passo), `name`, `comment`, `transitionName` | inserisce transizione + passo |
+| `sfcInsertStep` | `chart`, `after` (passo o transizione), `name`, `comment`, `transitionName` | dopo un passo: transizione + passo; dopo una transizione: passo + transizione |
+| `sfcInsertBranch` | `chart`, `after` (passo), `transitions` (un nome per ramo, almeno 2), `step` | diramazione alternativa, poi il passo di riunione |
+| `sfcInsertJump` | `chart`, `after` (transizione), `target` (passo), `step`, `jumpTransition`, `nextTransition` | passo, salto a `target` con la sua transizione, poi la transizione che prosegue |
 | `sfcSetStep` | `chart`, `step`, `name`, `comment`, `supervisionMs`, `minRunMs`, `operatorConfirmation` | |
 | `sfcSetTransition` | `chart`, `transition`, `name`, `comment` | |
 | `sfcAddAssignment` | `chart`, `step`, `action` init/process/term, `left`, `right` | `left`/`right` = `chart\blocco.pin` o costante |
@@ -108,11 +115,23 @@ Esempio `((A AND B>=2) OR C) AND (D<5)`:
 
 ## Procedura consigliata
 
-1. `cfc_read_charts` sui chart interessati (e il comando `sfc` dell'agente per gli SFC).
+1. `cfc_read_charts` sui chart interessati, `sfc_read_charts` per gli SFC (sequenze, passi, transizioni, salti,
+   azioni, condizioni).
 2. Preparare l'elenco delle modifiche e mostrarlo all'utente in forma leggibile.
 3. `cfc_apply_changes` con `confirm=false`; riportare all'utente gli esiti e i valori vecchi/nuovi.
 4. Ok dell'utente → stessa chiamata con `confirm=true`.
 5. `cfc_read_charts` di verifica, `s7_compile_charts`, controllo nell'editor.
+
+## Versioni
+
+- **PCS 7 V8 (agente Pcs7AgentXp):** tutte le operazioni, verificate su CFC V8.0 SP1 (le nuove di questa versione con
+  anteprima, commit, rilettura e compilazione dei chart senza errori sulla copia di un progetto d'impianto).
+- **PCS 7 V9/V10 (agente Pcs7Agent o server locale):** `setValue`, `connect`, `createBlock` (posizione scelta da CFC),
+  commento del blocco, `renameBlock`, `connectSymbol`, `disconnectSymbol`, `setInputCount`, `sfcInsertStep`,
+  `sfcInsertBranch`, `sfcInsertJump`, `sfcSetStep`/`sfcSetTransition` (nome e commento), `sfcAddAssignment`,
+  `sfcSetCondition`. Usano le chiamate verificate su CFC V9.0 SP7; le altre operazioni vengono rifiutate con la
+  spiegazione. Su V9/V10 non sono ancora state provate su un progetto: prima volta solo anteprima e controllo
+  nell'editor dopo il commit.
 
 ## Limiti noti (PCS 7 V8.0)
 

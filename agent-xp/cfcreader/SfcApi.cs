@@ -26,12 +26,14 @@ namespace Pcs7CfcReader
         [DllImport(Dll, CallingConvention = C)] public static extern ulong sfc_TopographyGet(int mode, ulong parent, int* kind, byte* outTopo, ulong* cursor, ushort s);
         [DllImport(Dll, CallingConvention = C)] public static extern ulong sfc_StepAttributesGet(ulong step, byte* outStep, ushort s);
         [DllImport(Dll, CallingConvention = C)] public static extern ulong sfc_TransitionAttributesGet(ulong trans, byte* outTrans, ushort s);
+        [DllImport(Dll, CallingConvention = C)] public static extern ulong sfc_LEleGetV8_3(int mode, ulong instanceCtx, ulong parent, int resolveExtern, int* kind, byte* outLEle, ulong* cursor, int textLang, ushort s);   // CFC V9 and later
         [DllImport(Dll, CallingConvention = C)] public static extern ulong sfc_LEleGetV7_1(int mode, ulong instanceCtx, ulong parent, int resolveExtern, int* kind, byte* outLEle, ulong* cursor, int textLang, ushort s);
         [DllImport(Dll, CallingConvention = C)] public static extern ulong sfc_VarPathCheck(ulong context, byte* text, int dataType, ushort dataTypeExtra, byte* outVarPath, ushort s);
         [DllImport(Dll, CallingConvention = C)] public static extern ulong gl_BlockTypeGet(ulong block, ulong* blockType, ushort s);
 
         // write: topology and attributes
         [DllImport(Dll, CallingConvention = C)] public static extern ulong sfc_TopoEleInsert(ulong seq, ulong after, int kindA, ushort branchesA, int kindB, ushort branchesB, ulong* anchor, ushort* count, ushort repeat, ushort s);
+        [DllImport(Dll, CallingConvention = C)] public static extern ulong sfc_JumpToModify(ulong jump, ulong targetStep, int* oldKind, ulong* oldTarget, ushort s);
         [DllImport(Dll, CallingConvention = C)] public static extern ulong sfc_StepAttributesSet(ulong step, byte* inStep, ushort s);
         [DllImport(Dll, CallingConvention = C)] public static extern ulong sfc_TransitionAttributesSet(ulong trans, byte* inTrans, ushort s);
         [DllImport(Dll, CallingConvention = C)] public static extern ulong gl_StepSupervisionTimeSet(ulong step, int value, int flag, ushort s);

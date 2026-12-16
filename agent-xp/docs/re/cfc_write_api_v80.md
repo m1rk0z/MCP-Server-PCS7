@@ -1239,3 +1239,58 @@ unit / shortcut / text0 / text1 and refuses with this explanation when the read-
   languages are Windows primary/sub ids (9/1 English, 7/1 German); target must be a real language (same as source is
   fine). No dialog with `UnattendedServerMode`; output identical to the GUI export except the target language header.
   Used by the read-only operation `s7_export_texts`. `S7LSTImport` / `S7LSTChangeLanguage` exist too and are not used.
+
+## 15. Block rename, symbols, I/O count, SFC branches and jumps; CFC V9 (16/12/2026)
+
+The functions below are exported by s7jdbmox.dll of CFC V8.0 SP1 and of CFC V9.0 SP7. A fork of pcs7-mcp 1.2.0
+used them on V9.0 SP7; this section records what was verified again on V8.0 SP1 (copy of a plant project: preview,
+commit, read back in a new transaction, chart compile with 0 errors and 0 warnings).
+
+### 15.1 CFC
+
+```c
+UINT64 cfc_BlockRename(UINT64 block /* 0x17 */, char* name /* buffer >= 0x11, max 16 characters */, USHORT s);
+UINT64 cfc_ParasGenChange(UINT64 block, BYTE* info /* +4 WORD = new I/O count */, USHORT s);
+```
+- Rename: interconnections stay on the block and the partners show the new name. The OS tag names of the block
+  change, so the OS has to be compiled again. VERIFIED V8.0 SP1.
+- I/O count of an extensible block (AND, OR...): AND with 2 inputs -> 3 -> 4, pins read back. VERIFIED V8.0 SP1.
+
+Pin <-> symbol of the symbol table: `cfc_ParaConnectSet(pin, 0, spec, &flag, &globalVar, s)` with spec kind 2 (+4),
+the symbol name at +0x14 (char[0x33]) and **spec+8 = 1** (section 4.1). On V8.0 SP1 the values 0 and 2 at +8 are
+refused (error ...0102BC) for an input; 1 works. The V9 fork used `iea_ParaConnectSet(pin, 0, spec, out[0x100], s)`
+with +8 = 0. Delete: `iea_ParaConnectDelete(pin, globalVar, spec{kind 2}, s)`, where globalVar is the id at +0x430 of
+the iea_ParasGetV6_0 record. VERIFIED V8.0 SP1 (connect, delete, connect again, commit, compile).
+
+### 15.2 SFC
+
+`sfc_TopoEleInsert(container, after, kindA, pA, kindB, pB, ids, &n, 1, s)` parameter sets accepted on V8.0 SP1:
+
+| Insert | after | Set | Result |
+|---|---|---|---|
+| transition + step | step | (0,0,1,0) | as section SFC docs |
+| step + transition | transition | (0,1,1,1) | new step, then new transition |
+| alternative branch | step | (6,n,0,n) | branch (kind 6) with n lanes (kind 3), each with one transition; then the joining step |
+| jump | transition | (7,1,1,1) | jump object (type 0x48) holding a step lane (kind 2) and a transition lane (kind 3), then the transition that continues |
+
+- `sfc_JumpToModify(jump, targetStep, int* oldKind, UINT64* oldTarget, s)` sets the target. VERIFIED V8.0 SP1.
+- The jumps made by the SFC editor have the same structure: the step before the jump and the jumping transition are
+  children of the jump object. The topology reader now lists them (before, they were hidden).
+- Names: sfc_Step/TransitionAttributesSet as in the SFC docs (V8 layout).
+
+### 15.3 Differences on CFC V9 (from the V9.0 SP7 fork; not re-verified here)
+
+| Item | V8.0 SP1 | V9.0 SP7 |
+|---|---|---|
+| `iea_ParasGetV6_0` record, pin visible | int at +0x24C (+0x240 = S7_m_c) | byte at +0x240 |
+| Step/transition attributes Set input | own layout (SFC docs 3.3) | the Get output from +8 (name +0, comment +0x11) |
+| Language elements | `sfc_LEleGetV7_1` | `sfc_LEleGetV8_3` (V8.0 has no V8_3 export) |
+| Pin value | `cfc_ParaValueSet` + `iea_ParaValueCheck` | `gl_ParaValueSet2(para, text, s)` |
+| Pin-pin interconnection | `cfc_ParaConnectSet(sink, source, kind 1)` | `iea_ParaConnectSet(source, sink, kind 1)` |
+| Block comment | `cfc_BlockCommSet` | `gl_ObjectCommentSet` (padded to 0x101, max 80) |
+| Step after a step | (0,0,1,0) | (1,1,0,1) |
+
+The reader selects the paths with the major file version of s7jdbmox.dll (800.x -> 8, 900.x -> 9). The variable
+PCS7_CFC_MAJOR forces another version for tests: with 9 on the V8.0 SP1 DLL the SFC read gave the same result as the
+V8 paths, and the V9 write paths (value, interconnection, symbol, new block, rename, comment, I/O count, SFC step)
+passed a preview; the operations not covered on V9 are refused with an explanation.

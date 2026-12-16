@@ -32,6 +32,8 @@ namespace Pcs7CfcReader
                 case "sfcAddAssignment": return SfcAddAssignment(c);
                 case "sfcSetCondition": return SfcSetCondition(c);
                 case "sfcClearCondition": return SfcClearCondition(c);
+                case "sfcInsertBranch": return SfcInsertBranch(c);
+                case "sfcInsertJump": return SfcInsertJump(c);
                 default: throw new ArgumentException("unknown op '" + op + "'");
             }
         }
@@ -82,20 +84,21 @@ namespace Pcs7CfcReader
         private JToken SfcInsertStep(JObject c)
         {
             var chart = SfcChart(c, out var chartName);
-            var anchor = FindElem(chart, chartName, Req(c, "after"), 0);
-            if (anchor.StepKind == 1) throw new ArgumentException("cannot insert after the END step '" + anchor.Name + "' (API error 0x100CA): use the step before it");
-            var before = IdSet(Sfc.Walk(chart).Select(e => e.Id));
+            // 'after' is a step (a transition and a step follow it) or, if no step has that name, a transition
+            // (a step and a transition follow it)
+            var key = Req(c, "after");
+            var all = Sfc.Walk(chart);
+            bool afterTransition = !all.Any(e => e.Kind == 0 && string.Equals(e.Name, key, StringComparison.OrdinalIgnoreCase)) &&
+                                   all.Any(e => e.Kind == 1 && string.Equals(e.Name, key, StringComparison.OrdinalIgnoreCase));
+            var anchor = FindElem(chart, chartName, key, afterTransition ? 1 : 0);
+            if (!afterTransition && anchor.StepKind == 1) throw new ArgumentException("cannot insert after the END step '" + anchor.Name + "' (API error 0x100CA): use the step before it");
+            var before = IdSet(all.Select(e => e.Id));
 
-            ulong a = 0; ushort n = 0;
-            var container = anchor.Container;
-            var rc = sfc_TopoEleInsert(container, anchor.Id, 0, 0, 1, 0, &a, &n, 1, db.Session);
-            if (ErrId(rc) == 0x100C9 && container != anchor.Sequence)
-            {
-                container = anchor.Sequence;
-                a = 0; n = 0;
-                rc = sfc_TopoEleInsert(container, anchor.Id, 0, 0, 1, 0, &a, &n, 1, db.Session);
-            }
-            SfcCheck("sfc_TopoEleInsert (after step " + anchor.Name + ")", rc);
+            // after a step (0,0,1,0) is verified on CFC V8.0 SP1, (1,1,0,1) is the set used on V9.0 SP7 by the 1.2.0 fork;
+            // after a transition the fork used (0,1,1,1)
+            var sets = afterTransition ? new[] { (0, 1, 1, 1), (1, 0, 0, 0) }
+                     : CfcDb.IsV8 ? new[] { (0, 0, 1, 0), (1, 1, 0, 1) } : new[] { (1, 1, 0, 1), (0, 0, 1, 0) };
+            var used = TopoInsertAny(anchor, (afterTransition ? "step after transition " : "step after ") + anchor.Name, sets);
 
             var now = Sfc.Walk(chart);
             var added = now.Where(e => !before.ContainsKey(e.Id)).ToList();
@@ -104,7 +107,7 @@ namespace Pcs7CfcReader
             if (step.Count != 1 || trans.Count != 1)
                 throw new InvalidOperationException("sfc_TopoEleInsert: expected 1 new step and 1 new transition, found " + step.Count + " and " + trans.Count);
 
-            var detail = new JObject { ["after"] = ElemJson(anchor), ["count"] = n };
+            var detail = new JObject { ["after"] = ElemJson(anchor), ["call"] = used };
             var name = (string)c["name"]; var comment = (string)c["comment"];
             if (name != null || comment != null) detail["stepSet"] = SetStepAttrs(step[0].Id, name, comment);
             var tname = (string)c["transitionName"]; var tcomment = (string)c["transitionComment"];
@@ -133,6 +136,8 @@ namespace Pcs7CfcReader
             var sup = (int?)c["supervisionMs"];
             var min = (int?)c["minRunMs"];
             var conf = c["operatorConfirmation"];
+            if (!CfcDb.IsV8 && (sup.HasValue || min.HasValue || (conf != null && conf.Type != JTokenType.Null)))
+                throw new NotSupportedException("step times and operator confirmation are verified on CFC V8.0 SP1 only; on this CFC version name and comment");
             if (sup.HasValue) SfcCheck("gl_StepSupervisionTimeSet", gl_StepSupervisionTimeSet(step.Id, sup.Value, 0, db.Session));
             if (min.HasValue) SfcCheck("gl_StepMinRunTimeSet", gl_StepMinRunTimeSet(step.Id, min.Value, 0, db.Session));
             if (conf != null && conf.Type != JTokenType.Null)
@@ -156,6 +161,7 @@ namespace Pcs7CfcReader
         {
             var o = Sfc.StepAttr(step);
             var i = new byte[StepOut];
+            if (!CfcDb.IsV8) return SetAttrsV9(step, o, name, comment, true);
             Array.Copy(o, 0x08, i, 0x000, 0x11);     // name
             Array.Copy(o, 0x19, i, 0x011, 0x51);     // comment
             Array.Copy(o, 0x74, i, 0x064, 4);        // supervision time
@@ -186,6 +192,7 @@ namespace Pcs7CfcReader
         private JObject SetTransAttrs(ulong trans, string name, string comment)
         {
             var o = Sfc.TransAttr(trans);
+            if (!CfcDb.IsV8) return SetAttrsV9(trans, o, name, comment, false);
             var i = new byte[TransOut];
             Array.Copy(o, 0x08, i, 0x00, 0x11);      // name
             Array.Copy(o, 0x19, i, 0x11, 0x51);      // comment
@@ -199,6 +206,25 @@ namespace Pcs7CfcReader
             var r = new JObject { ["name"] = SfcDb.Str(n, 0x08, 0x11), ["comment"] = SfcDb.Str(n, 0x19, 0x51) };
             var diff = DiffRanges(o, n, 0x100, name != null ? (0x08, 0x19) : (0, 0), comment != null ? (0x19, 0x6A) : (0, 0));
             if (diff.Length > 0) r["unexpectedChanges"] = diff;
+            return r;
+        }
+
+        /// <summary>
+        /// CFC V9 and later: the input record of sfc_Step/TransitionAttributesSet is the output of the Get from +8
+        /// (name at +0, comment at +0x11), as verified on CFC V9.0 SP7 by the 1.2.0 fork; on V8.0 the layouts differ.
+        /// </summary>
+        private JObject SetAttrsV9(ulong id, byte[] o, string name, string comment, bool step)
+        {
+            var i = new byte[o.Length];
+            Array.Copy(o, 8, i, 0, o.Length - 8);
+            if (name != null) PutText(i, 0x00, 0x11, name, step ? "step name" : "transition name");
+            if (comment != null) PutText(i, 0x11, 0x51, comment, step ? "step comment" : "transition comment");
+            fixed (byte* p = i)
+                SfcCheck(step ? "sfc_StepAttributesSet" : "sfc_TransitionAttributesSet",
+                    step ? sfc_StepAttributesSet(id, p, db.Session) : sfc_TransitionAttributesSet(id, p, db.Session));
+            var n = step ? Sfc.StepAttr(id) : Sfc.TransAttr(id);
+            var r = new JObject { ["name"] = SfcDb.Str(n, 0x08, 0x11), ["comment"] = SfcDb.Str(n, 0x19, 0x51) };
+            if (name != null && SfcDb.Str(n, 0x08, 0x11) != name) throw new InvalidOperationException("name not stored (read back '" + SfcDb.Str(n, 0x08, 0x11) + "')");
             return r;
         }
 

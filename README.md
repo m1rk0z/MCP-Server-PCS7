@@ -15,23 +15,25 @@ Funziona in due modi:
 - **remoto**: PCS 7 è su un'altra macchina, tipicamente una VM. Lì si installa **Pcs7Agent**
   (da Windows 7 SP1 a Windows 11 / Server 2022), e il server MCP sul PC gli inoltra le operazioni
   via HTTP con un token. Guida completa: [docs/agente-remoto.md](docs/agente-remoto.md).
-  Per PCS 7 V7/V8 su Windows XP o Server 2008 R2 c'è **Pcs7AgentXp** (.NET 2.0), con in più la scrittura
-  dei chart CFC/SFC, le pagine WinCC e la gerarchia tecnologica: [docs/agente-v8.md](docs/agente-v8.md).
+  Per PCS 7 V7/V8 su Windows XP o Server 2008 R2 c'è **Pcs7AgentXp** (.NET 2.0), con in più le pagine
+  WinCC, la gerarchia tecnologica e tutte le operazioni di scrittura dei chart: [docs/agente-v8.md](docs/agente-v8.md).
 
 ## Cosa sa fare
 
 **Lettura** — elenco progetti e multiprogetti, struttura di stazioni e programmi, elenco di blocchi,
 sorgenti e chart, proprietà degli oggetti, codice dei blocchi offline (AWL generato da `GenerateSource`),
 export di sorgenti, simboli, configurazione hardware e struttura di richiamo, stato CPU online,
-contenuto completo dei chart CFC (blocchi, pin, valori, interconnessioni, tag), testi dei messaggi per istanza
+contenuto completo dei chart CFC (blocchi, pin, valori, interconnessioni, tag) e degli SFC (sequenze, passi,
+transizioni, diramazioni, salti, azioni, condizioni), testi dei messaggi per istanza
 (export dei testi multilingue) e lettura di variabili via OPC UA. Con l'agente PCS 7 V8 anche pagine WinCC
 (oggetti e dinamiche) e gerarchia tecnologica.
 
 **Scrittura** (solo con `--access-mode read-write`, sempre con anteprima e conferma esplicita) —
 import e compilazione di sorgenti, compilazione dei chart e dell'hardware, import di simboli e stazioni,
-proprietà degli oggetti, salvataggio del progetto, scrittura di una variabile OPC UA. Con l'agente PCS 7 V8 anche
-modifica dei chart CFC/SFC (valori, collegamenti, blocchi nuovi, attributi OS e archiviazione), pagine WinCC,
-gerarchia tecnologica, icone di blocco e compilazione OS.
+proprietà degli oggetti, salvataggio del progetto, scrittura di una variabile OPC UA, modifica dei chart CFC/SFC
+(valori, collegamenti tra pin e a simboli, blocchi nuovi, rinomina, numero di ingressi, commenti, passi, diramazioni,
+salti, azioni e condizioni SFC). Con l'agente PCS 7 V8 anche cancellazione e posizione dei blocchi, pin visibili,
+attributi OS e archiviazione, pagine WinCC, gerarchia tecnologica, icone di blocco e compilazione OS.
 
 **Escluso di proposito**: download nel PLC, avvio/arresto CPU, cancellazione di oggetti (salvo un blocco CFC con
 `deleteBlock`, con anteprima), memory card,
@@ -179,7 +181,7 @@ Oppure con la CLI delle skill: `npx skills add m1rk0z/MCP-Server-PCS7`.
 - `opc_write` scrive **sul processo in esercizio**: l'anteprima mostra il valore attuale e
   l'operazione richiede una conferma esplicita.
 - L'accesso al database CFC usa un'API Siemens non documentata. La lettura è in sola lettura;
-  la scrittura (`cfc_apply_changes`, solo con l'agente PCS 7 V8) usa una transazione che si conferma
+  la scrittura (`cfc_apply_changes`) usa una transazione che si conferma
   solo con `confirm=true`. Resta una scelta a proprio rischio: lavorare su copie o con un backup.
 - Progetto indipendente, non affiliato né supportato da Siemens. SIMATIC, PCS 7, STEP 7 e WinCC
   sono marchi di Siemens AG.

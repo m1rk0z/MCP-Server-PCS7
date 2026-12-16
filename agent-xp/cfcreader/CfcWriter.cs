@@ -22,9 +22,24 @@ namespace Pcs7CfcReader
 
         public CfcWriter(CfcDb db, ulong project) { this.db = db; this.project = project; }
 
+        /// <summary>
+        /// Operations available on CFC V9 and later. They use calls verified on CFC V9.0 SP7 by the 1.2.0 fork (values,
+        /// interconnections, symbols, new blocks, I/O count, rename, block comment, SFC topology, names, actions,
+        /// conditions). The others are verified on CFC V8.0 SP1 only and are refused on V9 until checked there.
+        /// </summary>
+        private static readonly string[] V9Ops =
+        {
+            "setValue", "connect", "createBlock", "setComment", "renameBlock", "connectSymbol", "disconnectSymbol", "setInputCount",
+            "getPins", "dumpBlocks",
+            "sfcInsertStep", "sfcSetStep", "sfcSetTransition", "sfcAddAssignment", "sfcSetCondition", "sfcInsertBranch", "sfcInsertJump",
+        };
+
         public JToken Apply(JObject c)
         {
             var op = ((string)c["op"] ?? "").Trim();
+            if (!CfcDb.IsV8 && Array.IndexOf(V9Ops, op) < 0 && !op.StartsWith("hier", StringComparison.Ordinal))
+                throw new NotSupportedException(op + " is verified on CFC V8.0 SP1 only (this is CFC V" + CfcDb.Major + "): available here are " +
+                                                string.Join(", ", V9Ops));
             switch (op)
             {
                 case "setValue": return SetValue(c);
@@ -45,6 +60,10 @@ namespace Pcs7CfcReader
                 case "getAttributes": return GetAttributes(c);
                 case "setPinAttributes": return SetPinAttributes(c);
                 case "setBlockAttributes": return SetBlockAttributes(c);
+                case "renameBlock": return RenameBlock(c);
+                case "connectSymbol": return ConnectSymbol(c);
+                case "disconnectSymbol": return DisconnectSymbol(c);
+                case "setInputCount": return SetInputCount(c);
                 default:
                     if (op.StartsWith("sfc", StringComparison.Ordinal)) return ApplySfc(op, c);
                     if (op.StartsWith("hier", StringComparison.Ordinal)) return ApplyHierarchy(op, c);
